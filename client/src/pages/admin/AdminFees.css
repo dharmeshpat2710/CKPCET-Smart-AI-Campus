@@ -1,0 +1,285 @@
+.admin-fees-page,
+.fees-page {
+  padding: 30px;
+  background: #f8fafc;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.admin-fees-page .page-header,
+.fees-page .page-header {
+  margin-bottom: 28px;
+}
+
+.admin-fees-page .page-header h1,
+.fees-page .page-header h1 {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: #0f2f60;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+}
+
+.admin-fees-page .page-header span,
+.fees-page .page-header span {
+  color: #64748b;
+  font-size: 0.96rem;
+}
+
+/* ================= STATS GRID ================= */
+.admin-fees-page .stats-grid,
+.fees-page .stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+  margin-bottom: 25px;
+}
+
+.admin-fees-page .stat-card,
+.fees-page .stat-card {
+  background: #ffffff;
+  padding: 20px 22px;
+  border-radius: 18px;
+  border: 1px solid #e4ebf5;
+  box-shadow: 0 4px 16px rgba(15, 47, 96, 0.04);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.admin-fees-page .stat-card:hover,
+.fees-page .stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(15, 47, 96, 0.08);
+}
+
+.admin-fees-page .stat-card h2,
+.fees-page .stat-card h2 {
+  font-size: 1.8rem;
+  font-weight: 800;
+  color: #0f2f60;
+  margin: 4px 0 2px;
+}
+
+.admin-fees-page .stat-card span,
+.fees-page .stat-card span {
+  color: #64748b;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.admin-fees-page .stat-card.blue,
+.fees-page .stat-card.blue { border-left: 5px solid #0b3c7a; }
+.admin-fees-page .stat-card.green,
+.fees-page .stat-card.green { border-left: 5px solid #16a34a; }
+.admin-fees-page .stat-card.orange,
+.fees-page .stat-card.orange { border-left: 5px solid #f59e0b; }
+.admin-fees-page .stat-card.purple,
+.fees-page .stat-card.purple { border-left: 5px solid #9333ea; }
+
+/* ================= SEARCH & FILTER TOOLBAR ================= */
+.admin-fees-page .search-box,
+.fees-page .search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #f8fafc;
+  border: 1.5px solid #dce5f0;
+  border-radius: 50px;
+  padding: 8px 18px;
+  transition: all 0.2s ease;
+}
+
+.admin-fees-page .search-box:focus-within,
+.fees-page .search-box:focus-within {
+  border-color: #0b3c7a;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(11, 60, 122, 0.1);
+}
+
+.admin-fees-page .search-box input,
+.fees-page .search-box input {
+  border: none;
+  background: transparent;
+  outline: none;
+  width: 100%;
+  font-size: 0.92rem;
+  color: #1e293b;
+}
+
+.admin-fees-page .add-btn,
+.fees-page .add-btn {
+  background: #0b3c7a;
+  color: #ffffff;
+  padding: 10px 22px;
+  border: none;
+  border-radius: 50px;
+  font-weight: 750;
+  font-size: 0.88rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.admin-fees-page .add-btn:hover,
+.fees-page .add-btn:hover {
+  background: #145aaa;
+  transform: translateY(-2px);
+}
+
+/* ================= TABLE CONTAINER ================= */
+.admin-fees-page .table-card,
+.fees-page .table-card {
+  background: #ffffff;
+  border-radius: 20px;
+  border: 1px solid #e4ebf5;
+  box-shadow: 0 4px 20px rgba(15, 47, 96, 0.05);
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  margin-bottom: 25px;
+}
+
+.admin-fees-page table,
+.fees-page table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.admin-fees-page th,
+.fees-page th {
+  background: #f8fafc;
+  padding: 14px 18px;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #475569;
+  border-bottom: 1.5px solid #e2e8f0;
+  text-align: left;
+}
+
+.admin-fees-page td,
+.fees-page td {
+  padding: 16px 18px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 0.9rem;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.admin-fees-page tbody tr,
+.fees-page tbody tr {
+  transition: background 0.15s ease;
+}
+
+.admin-fees-page tbody tr:hover,
+.fees-page tbody tr:hover {
+  background: #fbfdff;
+}
+
+.admin-fees-page .status,
+.fees-page .status {
+  padding: 4px 12px;
+  border-radius: 50px;
+  font-size: 0.78rem;
+  font-weight: 750;
+  display: inline-block;
+  text-transform: capitalize;
+}
+
+.admin-fees-page .status.paid,
+.fees-page .status.paid {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.admin-fees-page .status.partial,
+.fees-page .status.partial {
+  background: #fef3c7;
+  color: #d97706;
+}
+
+.admin-fees-page .status.pending,
+.fees-page .status.pending {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+/* ================= ACTION BUTTONS ================= */
+.admin-fees-page .action-buttons,
+.fees-page .action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.admin-fees-page .edit-btn,
+.fees-page .edit-btn {
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #1d4ed8;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  padding: 0;
+}
+
+.admin-fees-page .edit-btn svg,
+.fees-page .edit-btn svg {
+  color: #ffffff;
+  stroke: #ffffff;
+  stroke-width: 2.2;
+}
+
+.admin-fees-page .edit-btn:hover,
+.fees-page .edit-btn:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.35);
+}
+
+@media (max-width: 768px) {
+  .admin-fees-page,
+  .fees-page {
+    padding: 16px 12px;
+  }
+
+  .admin-fees-page .page-header h1,
+  .fees-page .page-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .admin-fees-page .stats-grid,
+  .fees-page .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .admin-fees-page .stat-card,
+  .fees-page .stat-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+  }
+
+  .admin-fees-page .stat-card h2,
+  .fees-page .stat-card h2 {
+    font-size: 1.4rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-fees-page .stats-grid,
+  .fees-page .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+

@@ -1,0 +1,250 @@
+.gallery-page{
+    padding: 60px 0 100px;
+    background:#f8fafc;
+}
+
+/* ================= NAV & BACK BUTTON ================= */
+.gallery-nav-bar {
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.gallery-back-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    color: #0b3c7a;
+    border: 1px solid #cbd5e1;
+    padding: 10px 22px;
+    border-radius: 50px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    box-shadow: 0 4px 12px rgba(11, 60, 122, 0.06);
+}
+
+.gallery-back-btn:hover {
+    background: #0b3c7a;
+    color: #ffffff;
+    border-color: #0b3c7a;
+    transform: translateX(-4px);
+    box-shadow: 0 6px 18px rgba(11, 60, 122, 0.18);
+}
+
+.gallery-breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #ffffff;
+    padding: 8px 18px;
+    border-radius: 50px;
+    border: 1px solid #e2e8f0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #64748b;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.gallery-breadcrumb a {
+    color: #0b3c7a;
+    text-decoration: none;
+    font-weight: 700;
+    transition: color 0.2s ease;
+}
+
+.gallery-breadcrumb a:hover {
+    color: #2563eb;
+}
+
+.gallery-breadcrumb span {
+    color: #f4b400;
+    font-weight: 700;
+}
+
+.gallery-kicker{
+    text-align:center;
+    color:#F4B400;
+    font-size:14px;
+    font-weight:700;
+    letter-spacing:3px;
+    margin-bottom:10px;
+}
+
+.gallery-title{
+    text-align:center;
+    color:#0B3C7A;
+    font-size:58px;
+    font-weight:800;
+    margin-bottom:20px;
+}
+
+.gallery-subtitle{
+    max-width:760px;
+    margin:0 auto 60px;
+    text-align:center;
+    color:#64748b;
+    font-size:19px;
+    line-height:1.8;
+}
+/* ================= GALLERY ================= */
+
+.full-gallery-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:28px;
+}
+
+.full-gallery-item{
+    position:relative;
+    overflow:hidden;
+    border-radius:22px;
+    box-shadow:0 15px 35px rgba(0,0,0,.08);
+    transition:.35s ease;
+    cursor:pointer;
+    background:#fff;
+}
+
+.full-gallery-item img{
+    width:100%;
+    height:300px;
+    object-fit:cover;
+    display:block;
+    transition:transform .5s ease;
+}
+
+/* Image Zoom */
+.full-gallery-item:hover img{
+    transform:scale(1.08);
+}
+
+/* Card Lift */
+.full-gallery-item:hover{
+    transform:translateY(-8px);
+    box-shadow:0 20px 45px rgba(11,60,122,.18);
+}
+
+/* Dark Overlay */
+.full-gallery-item::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    background:linear-gradient(
+        to top,
+        rgba(11,60,122,.88),
+        rgba(11,60,122,.05)
+    );
+    opacity:0;
+    transition:.35s;
+}
+
+.full-gallery-item:hover::after{
+    opacity:1;
+}
+
+/* Optional Caption */
+
+.gallery-caption{
+    position:absolute;
+    left:24px;
+    bottom:22px;
+    z-index:2;
+    color:#fff;
+    opacity:0;
+    transition:.35s;
+}
+
+.full-gallery-item:hover .gallery-caption{
+    opacity:1;
+    transform:translateY(0);
+}
+
+.gallery-caption h4{
+    margin:0;
+    font-size:24px;
+    font-weight:700;
+}
+
+.gallery-caption p{
+    margin-top:6px;
+    font-size:15px;
+    opacity:.9;
+}
+
+/* ================= Responsive ================= */
+
+@media(max-width:992px){
+
+.gallery-large{
+    grid-column: span 1;
+}
+
+.gallery-large img{
+    height:300px;
+}
+
+.full-gallery-grid{
+    grid-template-columns:repeat(2,1fr);
+}
+
+.gallery-page .section-title{
+    font-size:44px;
+}
+
+}
+
+@media(max-width:768px){
+
+.full-gallery-grid{
+    grid-template-columns:1fr;
+}
+
+.full-gallery-item img{
+    height:260px;
+}
+
+.gallery-page .section-title{
+    font-size:36px;
+}
+
+.gallery-page .section-subtitle{
+    font-size:17px;
+}
+
+}
+.gallery-large{
+    grid-column: span 2;
+}
+
+.gallery-large img{
+    height:624px;
+}
+.gallery-overlay{
+    position:absolute;
+    left:0;
+    right:0;
+    bottom:0;
+
+    padding:24px;
+
+    background:linear-gradient(
+        to top,
+        rgba(11,60,122,.92),
+        rgba(11,60,122,.15),
+        transparent
+    );
+
+    color:#fff;
+}
+
+.gallery-overlay h3{
+    font-size:28px;
+    font-weight:700;
+    margin-bottom:6px;
+}
+
+.gallery-overlay p{
+    margin:0;
+    opacity:.9;
+}

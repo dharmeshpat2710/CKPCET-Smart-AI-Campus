@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gtu_academic_repository institution="CKPCET" instituteCode="009">
+  <course code="3150710" name="Advanced Database Management System" semester="5" department="IT">
+    <course_outcomes>
+      <co id="CO1" description="Understand functional dependencies and database decomposition."/>
+      <co id="CO2" description="Analyze transaction processing and concurrency control protocols."/>
+      <co id="CO3" description="Evaluate crash recovery algorithms and indexing schemes."/>
+      <co id="CO4" description="Design and implement advanced object-relational and multi-model databases."/>
+    </course_outcomes>
+    
+    <question_bank>
+      <question id="Q101" marks="3" bloom_level="Understand" co_ref="CO1">
+        <text>Define Functional Dependency and differentiate between trivial and non-trivial dependencies.</text>
+        <topics>
+          <topic>Normalization</topic>
+          <topic>Functional Dependencies</topic>
+        </topics>
+      </question>
+
+      <question id="Q102" marks="4" bloom_level="Analyze" co_ref="CO2">
+        <text>Explain Boyce-Codd Normal Form (BCNF) and compare it with 3NF with an illustrative counter-example.</text>
+        <topics>
+          <topic>Relational Design</topic>
+          <topic>BCNF</topic>
+        </topics>
+      </question>
+
+      <question id="Q103" marks="7" bloom_level="Apply" co_ref="CO3">
+        <text>Construct a B+ Tree index of order 3 for key sequence [10, 20, 30, 40, 50, 60, 70, 80]. Show node splits step-by-step.</text>
+        <topics>
+          <topic>B+ Trees</topic>
+          <topic>Indexing</topic>
+        </topics>
+      </question>
+
+      <question id="Q104" marks="7" bloom_level="Evaluate" co_ref="CO2">
+        <text>Explain Two-Phase Locking (2PL) protocol. Contrast Strict 2PL and Rigorous 2PL with respect to cascading rollbacks.</text>
+        <topics>
+          <topic>Concurrency Control</topic>
+          <topic>2PL</topic>
+        </topics>
+      </question>
+
+      <question id="Q105" marks="10" bloom_level="Create" co_ref="CO4">
+        <text>Architect a multi-model data storage engine integrating PostgreSQL, MongoDB, and BaseX for an academic institution. Justify partition choices.</text>
+        <topics>
+          <topic>Polyglot Persistence</topic>
+          <topic>Architecture</topic>
+        </topics>
+      </question>
+    </question_bank>
+  </course>
+</gtu_academic_repository>

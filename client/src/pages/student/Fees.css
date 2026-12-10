@@ -1,0 +1,212 @@
+.fees-page{
+padding:30px;
+background:#f5f7fb;
+min-height:100vh;
+}
+
+.page-header{
+margin-bottom:30px;
+}
+
+.page-header h1{
+font-size:34px;
+font-weight:700;
+color:#1f2937;
+}
+
+.page-header p{
+margin-top:8px;
+color:#6b7280;
+}
+
+.fee-summary{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(250px,1fr));
+gap:25px;
+margin-bottom:30px;
+}
+
+.summary-card{
+background:#fff;
+padding:25px;
+border-radius:18px;
+box-shadow:0 10px 25px rgba(0,0,0,.08);
+text-align:center;
+transition:.3s;
+}
+
+.summary-card:hover{
+transform:translateY(-8px);
+}
+
+.summary-card svg{
+color:#0d6efd;
+margin-bottom:15px;
+}
+
+.summary-card h3{
+color:#666;
+margin-bottom:8px;
+}
+
+.summary-card h2{
+font-size:32px;
+color:#0d6efd;
+}
+
+.pending-card h2,
+.pending-card svg{
+color:#ff9800;
+}
+
+.payment-card{
+background:#0d6efd;
+color:white;
+padding:30px;
+border-radius:18px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:30px;
+flex-wrap:wrap;
+gap:20px;
+}
+
+.payment-left{
+display:flex;
+align-items:center;
+gap:18px;
+}
+
+.pay-btn{
+border:none;
+background:white;
+color:#0d6efd;
+padding:14px 28px;
+border-radius:10px;
+font-weight:600;
+cursor:pointer;
+}
+
+.history-card{
+background:white;
+padding:30px;
+border-radius:18px;
+box-shadow:0 10px 25px rgba(0,0,0,.08);
+}
+
+.history-header{
+display:flex;
+justify-content:space-between;
+align-items:center;
+margin-bottom:25px;
+flex-wrap:wrap;
+gap:15px;
+}
+
+.receipt-btn{
+display:flex;
+align-items:center;
+gap:8px;
+background:#0d6efd;
+color:white;
+border:none;
+padding:12px 20px;
+border-radius:10px;
+cursor:pointer;
+}
+
+.table-wrapper{
+overflow-x:auto;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+th{
+background:#0d6efd;
+color:white;
+padding:14px;
+text-align:left;
+}
+
+td{
+padding:14px;
+border-bottom:1px solid #eee;
+}
+
+td svg{
+margin-right:6px;
+color:#0d6efd;
+vertical-align:middle;
+}
+
+.status{
+padding:6px 14px;
+border-radius:20px;
+font-weight:600;
+font-size:14px;
+}
+
+.paid{
+background:#e8f9ef;
+color:#198754;
+}
+
+.pending{
+background:#fff4e5;
+color:#ff9800;
+}
+
+@media(max-width:768px){
+
+.fees-page{
+padding:18px;
+}
+
+.page-header h1{
+font-size:28px;
+}
+
+.payment-card{
+flex-direction:column;
+align-items:flex-start;
+}
+
+.history-header{
+flex-direction:column;
+align-items:flex-start;
+}
+
+}
+.receipt-btn-wrapper{
+    display:flex;
+    justify-content:flex-end;   /* Right side */
+    margin-bottom:20px;
+}
+
+.download-btn{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    width:220px;
+    height:48px;
+
+    background:#2563eb;
+    color:#fff;
+    text-decoration:none;
+
+    border-radius:12px;
+    font-weight:700;
+    font-size:16px;
+
+    transition:.3s;
+}
+
+.download-btn:hover{
+    background:#1d4ed8;
+    transform:translateY(-2px);
+}

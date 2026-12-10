@@ -1,0 +1,821 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2800 2000" width="2800" height="2000">
+<defs>
+
+    <pattern id="rel-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(0, 0, 0, 0.03)" stroke-width="1"/>
+    </pattern>
+    <filter id="rel-shadow" x="-5%" y="-5%" width="110%" height="110%">
+        <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="rgba(0,0,0,0.3)"/>
+    </filter>
+    
+</defs>
+<rect width="2800" height="2000" fill="#ffffff"/>
+<rect width="2800" height="2000" fill="url(#rel-grid)"/>
+
+    <g transform="translate(80, 70)">
+        <rect x="0" y="0" width="2200" height="110" rx="12" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2" filter="url(#rel-shadow)"/>
+        <text x="40" y="44" font-family="system-ui, sans-serif" font-size="22" font-weight="bold" fill="#0f172a">C. K. PITHAWALA COLLEGE OF ENGINEERING &amp; TECHNOLOGY — CAMPUS ERP RELATIONAL SCHEMA</text>
+        <text x="40" y="72" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#0284c7">CROW'S FOOT PHYSICAL DATABASE ARCHITECTURE (POSTGRESQL 15 / GTU ADBMS BE05016031)</text>
+        <text x="40" y="94" font-family="system-ui, sans-serif" font-size="12" fill="#64748b">Normalized to 3NF/BCNF | Primary Keys [PK] | Foreign Keys [FK] | Unique Keys [UK] | 1:1, 1:N, M:N Relational Integrity Constraints</text>
+    </g>
+    
+
+        <g transform="translate(80, 240)">
+            <!-- Card Body -->
+            <rect width="380" height="310" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">USERS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Authentication & Global Identity</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">email</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">password_hash</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(255)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">role</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">name</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">enrollment</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">faculty_id</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">status</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="289" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="289" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">created_at</text>
+            <text x="362" y="289" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">TIMESTAMP</text>
+            
+</g>
+
+        <g transform="translate(960, 240)">
+            <!-- Card Body -->
+            <rect width="380" height="238" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">DEPARTMENTS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Academic Disciplines (009)</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">code</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(10)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">name</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">hod_name</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">intake</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">established_year</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">created_at</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">TIMESTAMP</text>
+            
+</g>
+
+        <g transform="translate(520, 240)">
+            <!-- Card Body -->
+            <rect width="380" height="430" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">STUDENTS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Relational Profiles & Academic Status</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">user_id</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">enrollment</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">name</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">email</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department_id</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department_name</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">semester</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT (1-8)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">division</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(5)</text>
+            
+
+            <text x="18" y="289" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="289" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">batch</text>
+            <text x="362" y="289" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(10)</text>
+            
+
+            <text x="18" y="313" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="313" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">cpi</text>
+            <text x="362" y="313" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(4,2)</text>
+            
+
+            <text x="18" y="337" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="337" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">spi</text>
+            <text x="362" y="337" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(4,2)</text>
+            
+
+            <text x="18" y="361" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="361" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">cumulative_attendance</text>
+            <text x="362" y="361" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(5,2)</text>
+            
+
+            <text x="18" y="385" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="385" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">mobile</text>
+            <text x="362" y="385" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="409" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="409" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">fee_status</text>
+            <text x="362" y="409" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+</g>
+
+        <g transform="translate(1400, 240)">
+            <!-- Card Body -->
+            <rect width="380" height="334" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">FACULTY</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Professors & Department Directory</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">user_id</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">faculty_id</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">name</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">designation</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department_id</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department_name</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">gtu_recognition</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">email</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="289" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="289" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">specialization</text>
+            <text x="362" y="289" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">TEXT</text>
+            
+
+            <text x="18" y="313" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="313" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">experience_years</text>
+            <text x="362" y="313" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+</g>
+
+        <g transform="translate(960, 620)">
+            <!-- Card Body -->
+            <rect width="380" height="334" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">COURSES</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">GTU Syllabus Scheme & Modules</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">code</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(15)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">name</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">short_name</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">credits</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department_id</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">semester</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">faculty_id</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">total_lectures</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="289" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="289" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">completed_lectures</text>
+            <text x="362" y="289" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="313" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="313" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">status</text>
+            <text x="362" y="313" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+</g>
+
+        <g transform="translate(520, 860)">
+            <!-- Card Body -->
+            <rect width="380" height="262" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">COURSE_ENROLLMENTS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">M:N Student-Course Junction Ledger</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">student_enrollment</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">course_code</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(15)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">semester</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">attendance_pct</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(5,2)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">internal_marks</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">grade</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(5)</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">created_at</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">TIMESTAMP</text>
+            
+</g>
+
+        <g transform="translate(960, 1140)">
+            <!-- Card Body -->
+            <rect width="380" height="310" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">ATTENDANCE_RECORDS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Session-by-Session Biometric Audit</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">course_code</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(15)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">course_name</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">student_enrollment</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">student_name</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">session_date</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">DATE</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">time_slot</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">status</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">marked_by_faculty</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="289" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="289" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">created_at</text>
+            <text x="362" y="289" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">TIMESTAMP</text>
+            
+</g>
+
+        <g transform="translate(80, 740)">
+            <!-- Card Body -->
+            <rect width="380" height="286" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">EXAM_RESULTS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">GTU Grade Sheets (SPI & CPI)</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">enrollment</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">semester</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">spi</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(4,2)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">cpi</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(4,2)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">total_credits</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">earned_credits</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">status</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">exam_session</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+</g>
+
+        <g transform="translate(80, 1200)">
+            <!-- Card Body -->
+            <rect width="380" height="238" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">FEE_ACCOUNTS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Student Financial Ledger & Dues</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">enrollment</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20) [FK]</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">term_fee</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(10,2)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">paid_amount</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(10,2)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">due_balance</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">NUMERIC(10,2)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">status</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">last_payment_date</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">DATE</text>
+            
+</g>
+
+        <g transform="translate(80, 1580)">
+            <!-- Card Body -->
+            <rect width="380" height="310" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">FEE_TRANSACTIONS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Online/Offline Payment Receipts</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">fee_account_id</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">enrollment</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">txn_id</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">amount</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(30)</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">date</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">DATE</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">mode</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">receipt_no</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="265" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="265" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">status</text>
+            <text x="362" y="265" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(30)</text>
+            
+
+            <text x="18" y="289" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="289" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">term</text>
+            <text x="362" y="289" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+</g>
+
+        <g transform="translate(1400, 800)">
+            <!-- Card Body -->
+            <rect width="380" height="238" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">ASSIGNMENTS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">Faculty Uploads & Student Work</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">course_code</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(15)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">title</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">due_date</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">DATE</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">max_marks</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">bloom_taxonomy</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">file_url</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">TEXT</text>
+            
+</g>
+
+        <g transform="translate(1840, 240)">
+            <!-- Card Body -->
+            <rect width="380" height="262" rx="8" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.8" filter="url(#rel-shadow)"/>
+            
+            <!-- Table Header -->
+            <path d="M 0 8 Q 0 0 8 0 L 372 0 Q 380 0 380 8 L 380 55 L 0 55 Z" fill="#f1f5f9"/>
+            <line x1="0" y1="55" x2="380" y2="55" stroke="#cbd5e1" stroke-width="1.5"/>
+            
+            <!-- Table Title & Comment -->
+            <text x="18" y="26" font-family="system-ui, sans-serif" font-size="15" font-weight="bold" fill="#0284c7">LIBRARY_BOOKS</text>
+            <text x="18" y="44" font-family="system-ui, sans-serif" font-size="11" fill="#64748b">CKPCET Central Library Catalog</text>
+        
+
+            <text x="18" y="73" font-family="monospace" font-size="11" font-weight="bold" fill="#d97706">PK</text>
+            <text x="50" y="73" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">id</text>
+            <text x="362" y="73" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">SERIAL INT</text>
+            
+
+            <text x="18" y="97" font-family="monospace" font-size="11" font-weight="bold" fill="#9333ea">UK</text>
+            <text x="50" y="97" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">isbn</text>
+            <text x="362" y="97" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(20)</text>
+            
+
+            <text x="18" y="121" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="121" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">title</text>
+            <text x="362" y="121" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(150)</text>
+            
+
+            <text x="18" y="145" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="145" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">author</text>
+            <text x="362" y="145" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(100)</text>
+            
+
+            <text x="18" y="169" font-family="monospace" font-size="11" font-weight="bold" fill="#059669">FK</text>
+            <text x="50" y="169" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">department_id</text>
+            <text x="362" y="169" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="193" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="193" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">total_copies</text>
+            <text x="362" y="193" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="217" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="217" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">available_copies</text>
+            <text x="362" y="217" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">INT</text>
+            
+
+            <text x="18" y="241" font-family="monospace" font-size="11" font-weight="bold" fill="#64748b">  </text>
+            <text x="50" y="241" font-family="monospace" font-size="12" font-weight="600" fill="#1e293b">shelf_location</text>
+            <text x="362" y="241" font-family="monospace" font-size="11" fill="#64748b" text-anchor="end">VARCHAR(50)</text>
+            
+</g>
+
+    <g>
+        <path d="M 460 300 L 520 300" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="490" y="292" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569" text-anchor="middle">1 : 1</text>
+    </g>
+    
+
+    <g>
+        <path d="M 960 320 L 900 320" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="930" y="312" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569" text-anchor="middle">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 1340 320 L 1400 320" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="1370" y="312" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569" text-anchor="middle">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 1150 460 L 1150 620" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="1170" y="540" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 710 650 L 710 860" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="725" y="760" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 960 720 L 900 720 L 900 900" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="915" y="810" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 520 450 L 460 450 L 460 800" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="475" y="600" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 600 650 L 600 1250 L 460 1250" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="540" y="1240" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : 1</text>
+    </g>
+    
+
+    <g>
+        <path d="M 270 1440 L 270 1580" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="285" y="1510" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 1340 720 L 1400 720 L 1400 800" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="1415" y="760" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+
+    <g>
+        <path d="M 1150 940 L 1150 1140" stroke="#94a3b8" stroke-width="2" fill="none"/>
+        <text x="1165" y="1040" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#475569">1 : N</text>
+    </g>
+    
+</svg>

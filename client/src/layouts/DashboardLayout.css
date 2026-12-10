@@ -1,0 +1,67 @@
+.dashboard-layout {
+  display: flex;
+  min-height: 100vh;
+  background: #f5f7fb;
+  width: 100%;
+}
+
+.dashboard-main {
+  flex: 1;
+  margin-left: 275px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  width: 100%;
+  transition: margin-left 0.3s ease;
+}
+
+.dashboard-content {
+  flex: 1;
+  padding: 30px;
+  overflow-y: auto;
+  min-width: 0;
+}
+
+@media(max-width: 992px) {
+  .dashboard-main {
+    margin-left: 0;
+  }
+
+  .dashboard-content {
+    padding: 20px 16px;
+  }
+}
+
+@media(max-width: 576px) {
+  .dashboard-content {
+    padding: 16px 12px;
+  }
+}
+
+/* ===========================
+   ADMIN NAVBAR ONLY
+=========================== */
+
+.dashboard-layout.admin .search-box {
+  width: 100%;
+  max-width: 420px;
+}
+
+.dashboard-layout.admin .user {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+}
+
+.dashboard-layout.admin .user span {
+  color: #1f2937;
+  font-weight: 600;
+}
+
+.dashboard-layout.admin .user svg {
+  color: #1f2937;
+}
+
+.dashboard-layout.admin .navbar-right {
+  gap: 16px;
+}

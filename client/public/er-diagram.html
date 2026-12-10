@@ -1,0 +1,122 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CKPCET Database ER Diagram (Clean Chen Notation - Black & White)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #000000;
+      color: #ffffff;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 20px;
+      max-width: 950px;
+    }
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .header p {
+      font-size: 14px;
+      color: #a1a1aa;
+    }
+    .actions {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      background: #ffffff;
+      color: #000000;
+      border: 1px solid #ffffff;
+      padding: 10px 24px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn:hover {
+      background: #e4e4e7;
+      transform: translateY(-2px);
+    }
+    .btn-secondary {
+      background: transparent;
+      border: 1px solid #52525b;
+      color: #ffffff;
+    }
+    .btn-secondary:hover {
+      background: #27272a;
+    }
+    .diagram-container {
+      background: #000000;
+      border: 1px solid #27272a;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 20px 50px rgba(255,255,255,0.05);
+      max-width: 1350px;
+      width: 100%;
+      text-align: center;
+    }
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      display: block;
+      margin: 0 auto;
+    }
+    .legend {
+      margin-top: 20px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+      font-size: 13px;
+      color: #a1a1aa;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>C.K. Pithawala College of Engineering & Technology (GTU: 009)</h1>
+    <p>Smart AI Campus Management System — Clean Academic Chen Notation Database ER Diagram</p>
+  </div>
+
+  <div class="actions">
+    <a href="/ckpcet_full_database_er_bw.jpg" download="CKPCET_Clean_Chen_ER_Diagram_BW.jpg" class="btn">
+      📥 Download Clean ER Diagram (JPG)
+    </a>
+    <a href="/" class="btn btn-secondary">
+      🏛️ Back to Campus Portal
+    </a>
+  </div>
+
+  <div class="diagram-container">
+    <img src="/ckpcet_full_database_er_bw.jpg" alt="CKPCET Clean Chen Database ER Diagram (Black & White)">
+  </div>
+
+  <div class="legend">
+    <span>🔲 <strong>Rectangles:</strong> Entities (Pure title boxes: USERS, STUDENTS, FACULTY, ADMINS, etc.)</span>
+    <span>⚪ <strong>Ovals:</strong> Attributes (Primary keys underlined)</span>
+    <span>🔷 <strong>Diamonds:</strong> Relationships (is_a, belongs_to, offers, teaches, etc.)</span>
+  </div>
+</body>
+</html>

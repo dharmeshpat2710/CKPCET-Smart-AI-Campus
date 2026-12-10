@@ -1,0 +1,30 @@
+:root{
+
+    --primary:#0B3C7A;
+    --secondary:#F4B400;
+
+    --background:#F8FAFC;
+
+    --white:#ffffff;
+
+    --text:#1F2937;
+
+    --gray:#6B7280;
+
+    --radius:20px;
+
+    --shadow:0 15px 40px rgba(0,0,0,.08);
+
+    --transition:.35s ease;
+
+}
+
+body{
+
+    background:var(--background);
+
+    color:var(--text);
+
+    font-family:"Poppins",sans-serif;
+
+}

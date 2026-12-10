@@ -1,0 +1,499 @@
+.course-details-page{
+    max-width:1400px;
+    margin:auto;
+}
+
+.course-header{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    margin-bottom:30px;
+}
+
+.back-btn{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    text-decoration:none;
+    color:#0b3c7a;
+    font-weight:700;
+}
+
+.course-title h1{
+    margin:15px 0 8px;
+    font-size:2.5rem;
+    color:#12386f;
+}
+
+.course-title p{
+    color:#64748b;
+}
+
+.course-code{
+    display:inline-block;
+    padding:7px 14px;
+    border-radius:30px;
+    background:#eaf2ff;
+    color:#0b66d4;
+    font-weight:700;
+}
+
+.course-hero-card{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:40px;
+    padding:35px;
+    background:white;
+    border-radius:22px;
+    box-shadow:0 10px 25px rgba(0,0,0,.08);
+}
+
+.hero-left{
+    display:flex;
+    gap:25px;
+    align-items:center;
+}
+
+.hero-icon{
+    width:90px;
+    height:90px;
+    border-radius:20px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background:#eaf2ff;
+    color:#0b66d4;
+}
+
+.hero-left h2{
+    margin-bottom:10px;
+    color:#12386f;
+}
+
+.hero-left p{
+    color:#64748b;
+    max-width:600px;
+}
+
+.hero-right{
+    display:flex;
+    flex-direction:column;
+    gap:20px;
+}
+
+.hero-right div{
+    display:flex;
+    gap:10px;
+    align-items:center;
+    color:#334155;
+}
+.course-stats{
+
+display:grid;
+
+grid-template-columns:repeat(4,1fr);
+
+gap:20px;
+
+margin-top:30px;
+
+}
+
+.course-stat-card{
+
+background:#fff;
+
+padding:25px;
+
+border-radius:18px;
+
+box-shadow:0 8px 20px rgba(0,0,0,.08);
+
+}
+
+.course-stat-card h5{
+
+margin:0;
+
+color:#64748b;
+
+font-size:.9rem;
+
+}
+
+.course-stat-card h2{
+
+margin:10px 0;
+
+font-size:2rem;
+
+color:#12386f;
+
+font-weight:800;
+
+}
+
+.course-stat-card span{
+
+color:#64748b;
+
+font-size:.9rem;
+
+}
+.course-section{
+
+margin-top:35px;
+
+}
+
+.section-title{
+
+margin-bottom:18px;
+
+}
+
+.section-title h2{
+
+color:#12386f;
+
+font-size:1.6rem;
+
+font-weight:800;
+
+}
+
+.course-content-card{
+
+background:#fff;
+
+padding:30px;
+
+border-radius:20px;
+
+box-shadow:0 8px 20px rgba(0,0,0,.08);
+
+}
+
+.course-content-card p{
+
+line-height:1.8;
+
+color:#475569;
+
+font-size:16px;
+
+}
+/* ================= FACULTY ================= */
+
+.faculty-card{
+
+display:flex;
+
+gap:35px;
+
+align-items:center;
+
+padding:35px;
+
+background:#ffffff;
+
+border-radius:22px;
+
+box-shadow:0 8px 22px rgba(15,47,96,.08);
+
+}
+
+.faculty-photo{
+
+width:140px;
+
+height:140px;
+
+border-radius:50%;
+
+background:#eaf2ff;
+
+display:flex;
+
+align-items:center;
+
+justify-content:center;
+
+font-size:60px;
+
+flex-shrink:0;
+
+}
+
+.faculty-info{
+
+flex:1;
+
+}
+
+.faculty-info h3{
+
+margin:0;
+
+font-size:1.8rem;
+
+font-weight:800;
+
+color:#12386f;
+
+}
+
+.faculty-designation{
+
+margin:8px 0 25px;
+
+color:#64748b;
+
+font-size:16px;
+
+}
+
+.faculty-grid{
+
+display:grid;
+
+grid-template-columns:repeat(2,1fr);
+
+gap:22px;
+
+}
+
+.faculty-grid div{
+
+padding:18px;
+
+border-radius:14px;
+
+background:#f8fbff;
+
+border:1px solid #edf2f7;
+
+}
+
+.faculty-grid span{
+
+display:block;
+
+margin-bottom:6px;
+
+font-size:.82rem;
+
+font-weight:700;
+
+color:#94a3b8;
+
+}
+
+.faculty-grid strong{
+
+color:#12386f;
+
+font-size:15px;
+
+font-weight:700;
+
+}
+/* ================= SYLLABUS DOWNLOAD ================= */
+
+.syllabus-download-card{
+
+display:flex;
+
+justify-content:space-between;
+
+align-items:center;
+
+padding:30px;
+
+background:#fff;
+
+border-radius:20px;
+
+box-shadow:0 8px 22px rgba(15,47,96,.08);
+
+}
+
+.syllabus-left{
+
+display:flex;
+
+align-items:center;
+
+gap:20px;
+
+}
+
+.pdf-icon{
+
+width:70px;
+
+height:70px;
+
+display:flex;
+
+align-items:center;
+
+justify-content:center;
+
+font-size:36px;
+
+background:#fdecec;
+
+border-radius:18px;
+
+}
+
+.syllabus-left h3{
+
+margin:0;
+
+color:#12386f;
+
+font-size:1.3rem;
+
+font-weight:700;
+
+}
+
+.syllabus-left p{
+
+margin-top:8px;
+
+color:#64748b;
+
+}
+
+.download-syllabus-btn{
+
+padding:14px 30px;
+
+background:#0b66d4;
+
+color:white;
+
+text-decoration:none;
+
+font-weight:700;
+
+border-radius:12px;
+
+transition:.3s;
+
+}
+
+.download-syllabus-btn:hover{
+
+background:#084fa7;
+
+color:white;
+
+transform:translateY(-2px);
+
+}
+/* ================= INTERNAL MARKS ================= */
+
+.marks-card{
+
+background:#fff;
+
+padding:30px;
+
+border-radius:22px;
+
+box-shadow:0 8px 22px rgba(15,47,96,.08);
+
+}
+
+.marks-row{
+
+display:grid;
+
+grid-template-columns:180px 90px 1fr;
+
+align-items:center;
+
+gap:20px;
+
+margin-bottom:22px;
+
+}
+
+.marks-row span{
+
+font-weight:600;
+
+color:#334155;
+
+}
+
+.marks-row strong{
+
+color:#12386f;
+
+font-size:18px;
+
+}
+
+.marks-bar{
+
+height:10px;
+
+background:#e5e7eb;
+
+border-radius:20px;
+
+overflow:hidden;
+
+}
+
+.marks-fill{
+
+height:100%;
+
+background:linear-gradient(90deg,#0b66d4,#4f9cff);
+
+border-radius:20px;
+
+}
+
+.marks-total{
+
+display:flex;
+
+justify-content:space-between;
+
+margin-top:35px;
+
+padding-top:25px;
+
+border-top:2px solid #edf2f7;
+
+}
+
+.marks-total h3{
+
+margin:0;
+
+font-size:16px;
+
+color:#64748b;
+
+}
+
+.marks-total p{
+
+margin-top:8px;
+
+font-size:30px;
+
+font-weight:800;
+
+color:#12386f;
+
+}

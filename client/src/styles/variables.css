@@ -1,0 +1,100 @@
+:root {
+  /* Institutional Brand Palette (CKPCET GTU 009) */
+  --primary: #0b3c7a;
+  --primary-dark: #07254d;
+  --primary-light: #1e5bb0;
+  --primary-subtle: #eff6ff;
+
+  --secondary: #2563eb;
+  --accent-gold: #f59e0b;
+  --accent-gold-dark: #d97706;
+  --accent-gold-subtle: #fef3c7;
+
+  /* Semantic State Colors */
+  --success: #10b981;
+  --success-dark: #059669;
+  --success-subtle: #dcfce7;
+  --warning: #f59e0b;
+  --warning-subtle: #fef3c7;
+  --danger: #ef4444;
+  --danger-dark: #dc2626;
+  --danger-subtle: #fee2e2;
+  --info: #06b6d4;
+  --info-subtle: #cffafe;
+
+  /* Neutral Spectrum */
+  --bg-app: #f4f6fa;
+  --bg-card: #ffffff;
+  --bg-sidebar: #091e42;
+  --bg-sidebar-dark: #06152e;
+
+  --text-main: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-light: #94a3b8;
+  --border-color: #e2e8f0;
+  --border-color-light: #f1f5f9;
+
+  /* Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 6px 18px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 12px 30px rgba(15, 23, 42, 0.1);
+  --shadow-xl: 0 20px 45px rgba(15, 23, 42, 0.12);
+  --shadow-glow: 0 0 20px rgba(37, 99, 235, 0.25);
+
+  /* Border Radii */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --transition-fast: 0.15s ease;
+  --transition-base: 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-smooth: 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Institutional Portal Theme Palettes */
+[data-portal-theme="navy"], :root {
+  --primary: #0b3c7a;
+  --primary-dark: #07254d;
+  --primary-light: #1e5bb0;
+  --primary-subtle: #eff6ff;
+  --secondary: #2563eb;
+  --bg-sidebar: #091e42;
+  --bg-sidebar-dark: #06152e;
+  --bs-primary: #0b3c7a;
+  --bs-primary-rgb: 11, 60, 122;
+}
+
+[data-portal-theme="gold"] {
+  --primary: #b45309;
+  --primary-dark: #78350f;
+  --primary-light: #d97706;
+  --primary-subtle: #fef3c7;
+  --secondary: #1e3a8a;
+  --accent-gold: #f59e0b;
+  --accent-gold-dark: #b45309;
+  --bg-sidebar: #451a03;
+  --bg-sidebar-dark: #291002;
+  --bs-primary: #b45309;
+  --bs-primary-rgb: 180, 83, 9;
+}
+
+[data-portal-theme="emerald"] {
+  --primary: #065f46;
+  --primary-dark: #064e3b;
+  --primary-light: #059669;
+  --primary-subtle: #ecfdf5;
+  --secondary: #0d9488;
+  --accent-gold: #f59e0b;
+  --accent-gold-dark: #d97706;
+  --bg-sidebar: #022c22;
+  --bg-sidebar-dark: #011c15;
+  --bs-primary: #065f46;
+  --bs-primary-rgb: 6, 95, 70;
+}
+

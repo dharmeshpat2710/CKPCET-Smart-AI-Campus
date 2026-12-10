@@ -1,0 +1,29 @@
+﻿.admin-inquiries-page {
+  padding: 30px;
+  background: #f8fafc;
+  min-height: 100vh;
+  box-sizing: border-box;
+}
+
+.admin-inquiries-page .page-header {
+  margin-bottom: 28px;
+}
+
+.admin-inquiries-page .page-header h1 {
+  font-size: 2.1rem;
+  font-weight: 800;
+  color: #0f2f60;
+  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+}
+
+.admin-inquiries-page .page-header span {
+  color: #64748b;
+  font-size: 0.96rem;
+}
+
+@media (max-width: 768px) {
+  .admin-inquiries-page {
+    padding: 18px;
+  }
+}

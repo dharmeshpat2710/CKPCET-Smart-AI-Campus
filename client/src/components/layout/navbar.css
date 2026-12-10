@@ -1,0 +1,194 @@
+/* ================= ULTRA-SLEEK PUBLIC NAVBAR ================= */
+.public-site-navbar {
+  min-height: 74px;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  padding: 8px 0;
+  transition: all 0.25s ease;
+  z-index: 1040;
+}
+
+/* Brand Identity */
+.navbar-brand {
+  margin-right: 0;
+  text-decoration: none;
+}
+
+.navbar-brand-logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.12));
+  transition: transform 0.25s ease;
+}
+
+.navbar-brand:hover .navbar-brand-logo {
+  transform: scale(1.06);
+}
+
+.brand-text-block {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-main-name {
+  font-size: 16px;
+  font-weight: 850;
+  color: #0b3c7a;
+  letter-spacing: -0.01em;
+}
+
+.brand-sub-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.brand-gtu-tag {
+  font-size: 12px;
+  font-weight: 750;
+  color: #d97706;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 2px;
+}
+
+/* Nav Links */
+.public-site-navbar .nav-link {
+  color: #475569 !important;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 8px 16px !important;
+  border-radius: 9999px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  margin: 0 2px;
+}
+
+.public-site-navbar .nav-link:hover {
+  color: #0b3c7a !important;
+  background: #f1f5f9 !important;
+  transform: translateY(-1px);
+}
+
+.public-site-navbar .nav-link.active {
+  color: #0b3c7a !important;
+  background: #eff6ff !important;
+  font-weight: 750;
+  box-shadow: inset 0 0 0 1px #bfdbfe;
+}
+
+/* Smart Portal Login CTA */
+.public-login-btn {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%) !important;
+  color: #091e42 !important;
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
+  font-size: 14px;
+  font-weight: 800;
+  padding: 9px 22px !important;
+  border-radius: 9999px;
+  box-shadow: 0 4px 15px rgba(245, 158, 11, 0.35) !important;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.public-login-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 22px rgba(245, 158, 11, 0.5) !important;
+  color: #091e42 !important;
+}
+
+.public-login-btn .sparkle-icon {
+  animation: sparkleSpin 2.5s infinite ease-in-out;
+}
+
+@keyframes sparkleSpin {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 0.9; }
+  50% { transform: scale(1.18) rotate(15deg); opacity: 1; }
+}
+
+@media (max-width: 991px) {
+  .public-site-navbar {
+    padding: 10px 0;
+  }
+  
+  .navbar-brand-logo {
+    width: 38px;
+    height: 38px;
+  }
+  
+  .brand-main-name {
+    font-size: 14px;
+  }
+  
+  .brand-sub-name {
+    font-size: 12px;
+    max-width: 210px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  .collapse.navbar-collapse {
+    display: none;
+    transition: all 0.3s ease;
+  }
+
+  .collapse.navbar-collapse.show.mobile-open {
+    display: block;
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 18px 20px;
+    margin-top: 14px;
+    box-shadow: 0 15px 35px rgba(11, 60, 122, 0.12);
+    border: 1px solid #e2e8f0;
+    animation: mobileMenuSlideDown 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes mobileMenuSlideDown {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .public-site-navbar .navbar-nav {
+    padding: 6px 0;
+    margin-top: 0 !important;
+    gap: 4px;
+  }
+
+  .public-site-navbar .nav-link {
+    padding: 10px 18px !important;
+    border-radius: 12px;
+    font-size: 14px;
+  }
+
+  .public-login-wrapper {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .public-login-btn {
+    width: 100%;
+    justify-content: center;
+    padding: 12px 20px !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .brand-sub-name {
+    display: none;
+  }
+  .brand-main-name {
+    font-size: 13px;
+  }
+}
+

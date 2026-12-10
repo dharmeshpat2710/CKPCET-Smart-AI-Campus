@@ -1,0 +1,226 @@
+﻿.faq-section {
+  padding: 80px 0;
+  background-color: #f8fafc;
+}
+
+.faq-header {
+  text-align: center;
+  max-width: 750px;
+  margin: 0 auto 40px;
+}
+
+.faq-kicker {
+  display: inline-block;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #0f3460;
+  background: rgba(15, 52, 96, 0.08);
+  padding: 6px 16px;
+  border-radius: 50px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+
+.faq-header h2 {
+  font-size: 2.3rem;
+  font-weight: 800;
+  color: #0f3460;
+  margin-bottom: 15px;
+}
+
+.faq-header p {
+  color: #64748b;
+  font-size: 1.05rem;
+  line-height: 1.6;
+}
+
+.faq-search-wrap {
+  max-width: 600px;
+  margin: 0 auto 30px;
+  position: relative;
+}
+
+.faq-search-wrap input {
+  width: 100%;
+  padding: 14px 20px 14px 45px;
+  border-radius: 50px;
+  border: 1px solid #cbd5e1;
+  font-size: 0.95rem;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.faq-search-wrap input:focus {
+  border-color: #0f3460;
+  box-shadow: 0 4px 20px rgba(15, 52, 96, 0.12);
+}
+
+.faq-search-icon {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+}
+
+.faq-category-pills {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 40px;
+}
+
+.faq-category-pills button {
+  padding: 8px 20px;
+  border-radius: 50px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.faq-category-pills button:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.faq-category-pills button.active {
+  background: #0f3460;
+  color: #ffffff;
+  border-color: #0f3460;
+  box-shadow: 0 4px 12px rgba(15, 52, 96, 0.25);
+}
+
+.faq-accordion {
+  max-width: 850px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.faq-item {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+  transition: all 0.2s ease;
+}
+
+.faq-item:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.04);
+}
+
+.faq-item.active {
+  border-color: #0f3460;
+  box-shadow: 0 6px 20px rgba(15, 52, 96, 0.08);
+}
+
+.faq-question {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px;
+  background: transparent;
+  border: none;
+  text-align: left;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.faq-question:hover {
+  color: #0f3460;
+}
+
+.faq-icon-wrap {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #0f3460;
+  flex-shrink: 0;
+  transition: transform 0.3s ease, background 0.2s ease;
+}
+
+.faq-item.active .faq-icon-wrap {
+  background: #0f3460;
+  color: #ffffff;
+  transform: rotate(180deg);
+}
+
+.faq-answer {
+  padding: 0 24px 22px;
+  color: #475569;
+  font-size: 0.96rem;
+  line-height: 1.7;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 16px;
+}
+
+.faq-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-bottom: 8px;
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.faq-contact-card {
+  max-width: 850px;
+  margin: 50px auto 0;
+  background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+  color: #ffffff;
+  padding: 30px 40px;
+  border-radius: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.faq-contact-card h3 {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.faq-contact-card p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.95rem;
+}
+
+.faq-contact-btn {
+  background: #e94560;
+  color: #ffffff;
+  padding: 10px 24px;
+  border-radius: 50px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.faq-contact-btn:hover {
+  background: #d6304d;
+  color: #ffffff;
+  transform: translateY(-2px);
+}

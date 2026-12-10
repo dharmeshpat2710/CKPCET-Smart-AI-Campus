@@ -1,0 +1,427 @@
+.admissions-page {
+  overflow: hidden;
+}
+
+.admissions-hero {
+  min-height: 560px;
+  display: flex;
+  align-items: center;
+  background-position: center;
+  background-size: cover;
+  color: #ffffff;
+}
+
+.admissions-hero-content {
+  max-width: 850px;
+  text-align: center;
+}
+
+.admissions-kicker,
+.section-kicker {
+  margin: 0 0 12px;
+  color: #f4b400;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+
+.admissions-hero h1 {
+  margin: 0;
+  font-size: clamp(2.6rem, 5vw, 4.6rem);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.admissions-hero p {
+  max-width: 680px;
+  margin: 22px auto 0;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+
+.admissions-hero-actions {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 32px;
+}
+
+.admissions-primary-button,
+.admissions-outline-button,
+.support-contact-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 12px;
+  font-weight: 750;
+  text-decoration: none;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.admissions-primary-button {
+  background: #f4b400;
+  color: #0b3c7a;
+}
+
+.admissions-primary-button:hover {
+  transform: translateY(-3px);
+  background: #ffd15c;
+  color: #0b3c7a;
+}
+
+.admissions-outline-button {
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  color: #ffffff;
+}
+
+.admissions-outline-button:hover {
+  transform: translateY(-3px);
+  background: #ffffff;
+  color: #0b3c7a;
+}
+
+.admissions-breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 28px;
+  color: rgba(255, 255, 255, 0.76);
+}
+
+.admissions-breadcrumb a {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.admissions-programmes-section,
+.admission-documents-section,
+.admissions-support-section {
+  padding: 92px 0;
+}
+
+.admissions-process-section,
+.admissions-reminder-section {
+  padding: 92px 0;
+  background: #f6f9fd;
+}
+
+.admissions-section-intro {
+  max-width: 720px;
+  margin: 0 auto 52px;
+  text-align: center;
+}
+
+.admissions-section-intro h2,
+.admission-documents-section h2,
+.admissions-support-card h2 {
+  margin: 0 0 18px;
+  color: #0f2f60;
+  font-size: clamp(2rem, 3.3vw, 3rem);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.admissions-section-intro > p:last-child,
+.admission-documents-section p,
+.admissions-support-card p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.8;
+}
+
+.programme-card {
+  height: 100%;
+  padding: 32px;
+  border: 1px solid #e4ebf5;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 10px 25px rgba(15, 47, 96, 0.06);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.programme-card:hover {
+  transform: translateY(-7px);
+  box-shadow: 0 20px 38px rgba(15, 47, 96, 0.13);
+}
+
+.programme-icon,
+.documents-card-icon,
+.support-icon {
+  display: grid;
+  width: 62px;
+  height: 62px;
+  place-items: center;
+  border-radius: 18px;
+  background: #eaf2ff;
+  color: #0b3c7a;
+}
+
+.programme-card > p {
+  margin: 26px 0 8px;
+  color: #0b3c7a;
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.programme-card h3 {
+  margin: 0 0 14px;
+  color: #12386f;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.programme-card span {
+  color: #64748b;
+  font-size: 0.94rem;
+  line-height: 1.75;
+}
+
+.admission-steps {
+  position: relative;
+  display: grid;
+  max-width: 970px;
+  gap: 20px;
+  margin: 0 auto;
+}
+
+.admission-step {
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 24px;
+  padding: 28px;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 10px 25px rgba(15, 47, 96, 0.07);
+}
+
+.admission-step > span {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  border-radius: 16px;
+  background: #0b3c7a;
+  color: #f4b400;
+  font-size: 1rem;
+  font-weight: 850;
+}
+
+.admission-step h3 {
+  margin: 3px 0 9px;
+  color: #12386f;
+  font-size: 1.18rem;
+  font-weight: 800;
+}
+
+.admission-step p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.75;
+}
+
+.documents-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 30px;
+}
+
+.documents-list div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: #475569;
+  font-weight: 600;
+  line-height: 1.55;
+}
+
+.documents-list svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: #0b3c7a;
+}
+
+.documents-info-card {
+  padding: 44px;
+  border-radius: 25px;
+  background: linear-gradient(135deg, #0b3c7a, #145aaa);
+  color: #ffffff;
+  box-shadow: 0 22px 45px rgba(11, 60, 122, 0.25);
+}
+
+.documents-card-icon {
+  margin-bottom: 28px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #f4b400;
+}
+
+.documents-info-card h3 {
+  margin: 0 0 14px;
+  font-size: 1.55rem;
+  font-weight: 800;
+}
+
+.documents-info-card p {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.notice-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 28px;
+  color: #f4b400;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.admissions-support-section {
+  background: #ffffff;
+}
+
+.admissions-support-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 38px;
+  padding: 50px;
+  border: 1px solid #e4ebf5;
+  border-radius: 28px;
+  background: #f6f9fd;
+}
+
+.support-icon {
+  width: 58px;
+  height: 58px;
+  margin-bottom: 22px;
+}
+
+.support-details {
+  display: flex;
+  min-width: 250px;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.support-details > a:not(.support-contact-button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #334155;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.support-details > a:not(.support-contact-button) svg {
+  color: #0b3c7a;
+}
+
+.support-contact-button {
+  margin-top: 8px;
+  background: #0b3c7a;
+  color: #ffffff;
+}
+
+.support-contact-button:hover {
+  transform: translateY(-3px);
+  background: #145aaa;
+  color: #ffffff;
+}
+
+.reminder-card {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 28px 30px;
+  border-left: 5px solid #f4b400;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 10px 25px rgba(15, 47, 96, 0.07);
+}
+
+.reminder-card > svg {
+  flex-shrink: 0;
+  color: #0b3c7a;
+}
+
+.reminder-card h3 {
+  margin: 0 0 7px;
+  color: #12386f;
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+
+.reminder-card p {
+  margin: 0;
+  color: #64748b;
+  line-height: 1.65;
+}
+
+@media (max-width: 991px) {
+  .admissions-hero {
+    min-height: 480px;
+  }
+
+  .admissions-programmes-section,
+  .admission-documents-section,
+  .admissions-support-section,
+  .admissions-process-section,
+  .admissions-reminder-section {
+    padding: 72px 0;
+  }
+
+  .admissions-support-card {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 38px;
+  }
+
+  .support-details {
+    width: 100%;
+  }
+}
+
+@media (max-width: 575px) {
+  .admissions-hero {
+    min-height: 460px;
+  }
+
+  .admissions-hero p {
+    font-size: 0.98rem;
+  }
+
+  .admissions-hero-actions {
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .admissions-primary-button,
+  .admissions-outline-button {
+    width: 100%;
+  }
+
+  .admission-step {
+    grid-template-columns: 1fr;
+    gap: 16px;
+    padding: 24px;
+  }
+
+  .documents-info-card,
+  .admissions-support-card {
+    padding: 28px;
+  }
+
+  .reminder-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}

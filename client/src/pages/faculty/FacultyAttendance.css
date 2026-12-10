@@ -1,0 +1,132 @@
+.faculty-attendance{
+padding:10px;
+}
+
+.page-header{
+margin-bottom:25px;
+}
+
+.page-tag{
+font-size:13px;
+font-weight:700;
+letter-spacing:2px;
+color:#2563eb;
+margin-bottom:8px;
+}
+
+.page-header h1{
+font-size:38px;
+margin-bottom:8px;
+}
+
+.page-header span{
+color:#6b7280;
+}
+
+.attendance-card{
+background:white;
+padding:25px;
+border-radius:18px;
+box-shadow:0 10px 25px rgba(0,0,0,.08);
+}
+
+.attendance-top{
+    display:flex;
+    align-items:flex-end;
+    gap:25px;
+    margin-bottom:25px;
+    flex-wrap:wrap;
+}
+
+.attendance-top div{
+display:flex;
+flex-direction:column;
+}
+
+.attendance-top label{
+margin-bottom:8px;
+font-weight:600;
+}
+
+.attendance-top select,
+.attendance-top input{
+    width:230px;
+    height:50px;
+
+    padding:0 15px;
+
+    border:1px solid #ddd;
+    border-radius:10px;
+
+    font-size:16px;
+    outline:none;
+}
+/* Course dropdown */
+.attendance-top select{
+    width:230px;
+}
+
+/* Date field */
+.attendance-top input[type="date"]{
+    width:180px;
+    min-width:180px;
+}
+
+table{
+width:100%;
+border-collapse:collapse;
+margin-bottom:25px;
+}
+
+th,td{
+padding:16px;
+border-bottom:1px solid #eee;
+text-align:left;
+}
+
+.present,
+.absent{
+padding:8px 18px;
+margin-right:10px;
+border:none;
+border-radius:8px;
+cursor:pointer;
+font-weight:600;
+}
+
+.present{
+background:#e8f5e9;
+color:#15803d;
+}
+
+.absent{
+background:#fdecec;
+color:#dc2626;
+}
+
+.present.active{
+background:#2563eb;
+color:white;
+}
+
+.absent.active{
+background:#dc2626;
+color:white;
+}
+
+.save-btn{
+background:#2563eb;
+color:white;
+padding:14px 28px;
+border:none;
+border-radius:10px;
+display:flex;
+align-items:center;
+gap:10px;
+cursor:pointer;
+font-weight:600;
+}
+
+.save-btn:hover{
+background:#1d4ed8;
+}

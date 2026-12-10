@@ -1,0 +1,963 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2800 2200" width="2800" height="2200">
+<defs>
+
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+        <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(255, 255, 255, 0.03)" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+        <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="rgba(0,0,0,0.4)"/>
+    </filter>
+    <filter id="glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="rgba(56, 189, 248, 0.4)"/>
+    </filter>
+    <filter id="glow-purple" x="-20%" y="-20%" width="140%" height="140%">
+        <feDropShadow dx="0" dy="0" stdDeviation="4" flood-color="rgba(192, 132, 252, 0.4)"/>
+    </filter>
+    
+</defs>
+<rect width="2800" height="2200" fill="#0b0f19"/>
+<rect width="2800" height="2200" fill="url(#grid)"/>
+
+    <g transform="translate(80, 80)">
+        <rect x="0" y="0" width="1300" height="110" rx="12" fill="#1e293b" stroke="#38bdf8" stroke-width="2" filter="url(#shadow)"/>
+        <circle cx="50" cy="55" r="28" fill="#1e1b4b" stroke="#818cf8" stroke-width="2"/>
+        <text x="50" y="62" font-family="system-ui, sans-serif" font-size="22" font-weight="bold" fill="#c7d2fe" text-anchor="middle">GTU</text>
+        <text x="95" y="44" font-family="system-ui, sans-serif" font-size="20" font-weight="bold" fill="#f8fafc">C. K. PITHAWALA COLLEGE OF ENGINEERING &amp; TECHNOLOGY (009)</text>
+        <text x="95" y="70" font-family="system-ui, sans-serif" font-size="14" font-weight="600" fill="#38bdf8">SMART AI CAMPUS ERP — ADVANCED DATABASE (ADBMS - BE05016031) ER DIAGRAM</text>
+        <text x="95" y="92" font-family="system-ui, sans-serif" font-size="12" fill="#64748b">Standard Academic Chen Notation: Rectangles (Entities) | Diamonds (Relationships) | Ellipses (Attributes with PK Underlined) | Cardinalities (1:1, 1:N, M:N)</text>
+    </g>
+    
+
+    <g transform="translate(1420, 80)">
+        <rect x="0" y="0" width="1280" height="110" rx="12" fill="#1e293b" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+        <text x="30" y="32" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#f8fafc">CHEN NOTATION LEGEND</text>
+        
+        <!-- Entity -->
+        <rect x="30" y="50" width="90" height="36" rx="6" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/>
+        <text x="75" y="73" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#38bdf8" text-anchor="middle">ENTITY</text>
+        
+        <!-- Relationship -->
+        <polygon points="175,50 205,68 175,86 145,68" fill="#2e1065" stroke="#c084fc" stroke-width="2"/>
+        <text x="175" y="72" font-family="system-ui, sans-serif" font-size="10" font-weight="bold" fill="#f3e8ff" text-anchor="middle">RELATION</text>
+        
+        <!-- PK Attribute -->
+        <ellipse cx="270" cy="68" rx="45" ry="18" fill="#0f172a" stroke="#fbbf24" stroke-width="2"/>
+        <text x="270" y="72" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">key_attr (PK)</text>
+        
+        <!-- Normal Attribute -->
+        <ellipse cx="380" cy="68" rx="45" ry="18" fill="#0f172a" stroke="#475569" stroke-width="1.5"/>
+        <text x="380" y="72" font-family="system-ui, sans-serif" font-size="11" fill="#e2e8f0" text-anchor="middle">attribute</text>
+        
+        <!-- Unique Attribute -->
+        <ellipse cx="490" cy="68" rx="45" ry="18" fill="#0f172a" stroke="#34d399" stroke-width="1.5"/>
+        <text x="490" y="72" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#34d399" text-anchor="middle">unique_col</text>
+
+        <!-- Cardinality Badges -->
+        <rect x="560" y="55" width="30" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+        <text x="575" y="73" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        <text x="600" y="72" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8">to</text>
+        <rect x="625" y="55" width="30" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+        <text x="640" y="73" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        <text x="670" y="72" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8">(One-to-Many)</text>
+
+        <rect x="790" y="55" width="30" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+        <text x="805" y="73" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#c7d2fe" text-anchor="middle">M</text>
+        <text x="830" y="72" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8">to</text>
+        <rect x="855" y="55" width="30" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5"/>
+        <text x="870" y="73" font-family="system-ui, sans-serif" font-size="12" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        <text x="900" y="72" font-family="system-ui, sans-serif" font-size="12" fill="#94a3b8">(Many-to-Many Junction)</text>
+    </g>
+    
+<line x1="300" y1="280" x2="450" y2="480" stroke="#475569" stroke-width="2.5"/>
+<line x1="450" y1="480" x2="620" y2="700" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(368.5, 377.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(512.5, 566.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+<line x1="300" y1="280" x2="880" y2="480" stroke="#475569" stroke-width="2.5"/>
+<line x1="880" y1="480" x2="1500" y2="700" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(605.0, 377.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(1145.0, 566.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+<line x1="1050" y1="280" x2="820" y2="480" stroke="#475569" stroke-width="2.5"/>
+<line x1="820" y1="480" x2="620" y2="700" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(909.5, 377.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(716.0, 566.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="1050" y1="280" x2="1280" y2="480" stroke="#475569" stroke-width="2.5"/>
+<line x1="1280" y1="480" x2="1500" y2="700" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(1162.5, 377.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(1365.0, 566.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="1050" y1="280" x2="1050" y2="700" stroke="#475569" stroke-width="2.5"/>
+<line x1="1050" y1="700" x2="1050" y2="1150" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(1036.0, 498.00000000000006)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(1036.0, 889.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="1500" y1="700" x2="1280" y2="930" stroke="#475569" stroke-width="2.5"/>
+<line x1="1280" y1="930" x2="1050" y2="1150" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(1365.0, 813.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(1162.5, 1016.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="620" y1="700" x2="830" y2="930" stroke="#475569" stroke-width="2.5"/>
+<line x1="830" y1="930" x2="1050" y2="1150" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(721.5, 813.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">M</text>
+        </g>
+        
+
+        <g transform="translate(915.0, 1016.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="620" y1="700" x2="560" y2="1100" stroke="#475569" stroke-width="2.5"/>
+<line x1="560" y1="1100" x2="500" y2="1450" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(573.0, 907.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(519.0, 1244.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="1050" y1="1150" x2="820" y2="1300" stroke="#475569" stroke-width="2.5"/>
+<line x1="820" y1="1300" x2="500" y2="1450" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(909.5, 1219.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(662.0, 1354.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="620" y1="700" x2="410" y2="830" stroke="#475569" stroke-width="2.5"/>
+<line x1="410" y1="830" x2="220" y2="950" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(490.5, 758.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(310.5, 871.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="620" y1="700" x2="620" y2="1280" stroke="#475569" stroke-width="2.5"/>
+<line x1="620" y1="1280" x2="620" y2="1800" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(606.0, 1006.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(606.0, 1501.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+<line x1="620" y1="1800" x2="410" y2="1800" stroke="#475569" stroke-width="2.5"/>
+<line x1="410" y1="1800" x2="200" y2="1800" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(490.5, 1787.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(301.5, 1787.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="620" y1="700" x2="1070" y2="1450" stroke="#475569" stroke-width="2.5"/>
+<line x1="1070" y1="1450" x2="1500" y2="1450" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(853.5, 1099.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">M</text>
+        </g>
+        
+
+        <g transform="translate(1249.5, 1437.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="1050" y1="1150" x2="1280" y2="1300" stroke="#475569" stroke-width="2.5"/>
+<line x1="1280" y1="1300" x2="1500" y2="1450" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(1162.5, 1219.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(1365.0, 1354.5)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="1500" y1="700" x2="1750" y2="700" stroke="#475569" stroke-width="2.5"/>
+<line x1="1750" y1="700" x2="1950" y2="700" stroke="#475569" stroke-width="2.5"/>
+
+        <g transform="translate(1623.5, 687.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">1</text>
+        </g>
+        
+
+        <g transform="translate(1826.0, 687.0)">
+            <rect width="28" height="26" rx="5" fill="#1e1b4b" stroke="#818cf8" stroke-width="1.5" filter="url(#shadow)"/>
+            <text x="14" y="18" font-family="system-ui, sans-serif" font-size="13" font-weight="bold" fill="#c7d2fe" text-anchor="middle">N</text>
+        </g>
+        
+<line x1="300" y1="280" x2="160" y2="195" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(160, 195)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">user_id</text>
+            </g>
+            
+<line x1="300" y1="280" x2="140" y2="280" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(140, 280)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#34d399" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#34d399"  text-anchor="middle">email</text>
+            </g>
+            
+<line x1="300" y1="280" x2="160" y2="365" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(160, 365)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">password_hash</text>
+            </g>
+            
+<line x1="300" y1="280" x2="280" y2="180" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(280, 180)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">role</text>
+            </g>
+            
+<line x1="300" y1="280" x2="400" y2="180" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(400, 180)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">status</text>
+            </g>
+            
+<line x1="1050" y1="280" x2="1050" y2="180" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1050, 180)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">dept_id</text>
+            </g>
+            
+<line x1="1050" y1="280" x2="930" y2="195" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(930, 195)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#34d399" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#34d399"  text-anchor="middle">code</text>
+            </g>
+            
+<line x1="1050" y1="280" x2="1170" y2="195" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1170, 195)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">dept_name</text>
+            </g>
+            
+<line x1="1050" y1="280" x2="1220" y2="280" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1220, 280)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">hod_name</text>
+            </g>
+            
+<line x1="1050" y1="280" x2="880" y2="280" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(880, 280)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">intake</text>
+            </g>
+            
+<line x1="620" y1="700" x2="450" y2="620" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(450, 620)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">enrollment</text>
+            </g>
+            
+<line x1="620" y1="700" x2="420" y2="690" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(420, 690)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">name</text>
+            </g>
+            
+<line x1="620" y1="700" x2="440" y2="760" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(440, 760)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">email</text>
+            </g>
+            
+<line x1="620" y1="700" x2="500" y2="820" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(500, 820)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">semester</text>
+            </g>
+            
+<line x1="620" y1="700" x2="580" y2="840" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(580, 840)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">division</text>
+            </g>
+            
+<line x1="620" y1="700" x2="660" y2="840" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(660, 840)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">cpi</text>
+            </g>
+            
+<line x1="620" y1="700" x2="740" y2="820" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(740, 820)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">spi</text>
+            </g>
+            
+<line x1="620" y1="700" x2="790" y2="770" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(790, 770)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">cum_attendance</text>
+            </g>
+            
+<line x1="620" y1="700" x2="410" y2="560" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(410, 560)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">fee_status</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1680" y2="620" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1680, 620)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">faculty_id</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1710" y2="690" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1710, 690)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">name</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1690" y2="760" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1690, 760)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">designation</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1630" y2="820" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1630, 820)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">email</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1550" y2="840" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1550, 840)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">specialization</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1460" y2="840" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1460, 840)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">experience_yrs</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1380" y2="820" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1380, 820)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">gtu_recognition</text>
+            </g>
+            
+<line x1="1500" y1="700" x2="1700" y2="560" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1700, 560)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">office_location</text>
+            </g>
+            
+<line x1="1050" y1="1150" x2="1050" y2="1050" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1050, 1050)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">course_code</text>
+            </g>
+            
+<line x1="1050" y1="1150" x2="920" y2="1060" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(920, 1060)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">course_name</text>
+            </g>
+            
+<line x1="1050" y1="1150" x2="1180" y2="1060" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1180, 1060)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">credits</text>
+            </g>
+            
+<line x1="1050" y1="1150" x2="880" y2="1150" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(880, 1150)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">semester</text>
+            </g>
+            
+<line x1="1050" y1="1150" x2="1220" y2="1150" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1220, 1150)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">total_lectures</text>
+            </g>
+            
+<line x1="500" y1="1450" x2="340" y2="1450" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(340, 1450)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">attendance_id</text>
+            </g>
+            
+<line x1="500" y1="1450" x2="360" y2="1525" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(360, 1525)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">session_date</text>
+            </g>
+            
+<line x1="500" y1="1450" x2="430" y2="1560" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(430, 1560)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">time_slot</text>
+            </g>
+            
+<line x1="500" y1="1450" x2="520" y2="1570" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(520, 1570)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">status</text>
+            </g>
+            
+<line x1="500" y1="1450" x2="610" y2="1550" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(610, 1550)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">marked_by</text>
+            </g>
+            
+<line x1="220" y1="950" x2="90" y2="880" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(90, 880)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">result_id</text>
+            </g>
+            
+<line x1="220" y1="950" x2="60" y2="950" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(60, 950)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">semester</text>
+            </g>
+            
+<line x1="220" y1="950" x2="90" y2="1020" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(90, 1020)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">spi</text>
+            </g>
+            
+<line x1="220" y1="950" x2="160" y2="1050" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(160, 1050)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">cpi</text>
+            </g>
+            
+<line x1="220" y1="950" x2="260" y2="1050" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(260, 1050)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">status</text>
+            </g>
+            
+<line x1="220" y1="950" x2="330" y2="1040" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(330, 1040)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">earned_credits</text>
+            </g>
+            
+<line x1="620" y1="1800" x2="470" y2="1860" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(470, 1860)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">account_id</text>
+            </g>
+            
+<line x1="620" y1="1800" x2="540" y2="1900" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(540, 1900)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">term_fee</text>
+            </g>
+            
+<line x1="620" y1="1800" x2="620" y2="1910" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(620, 1910)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">paid_amount</text>
+            </g>
+            
+<line x1="620" y1="1800" x2="710" y2="1900" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(710, 1900)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">due_balance</text>
+            </g>
+            
+<line x1="620" y1="1800" x2="780" y2="1860" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(780, 1860)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">status</text>
+            </g>
+            
+<line x1="200" y1="1800" x2="60" y2="1730" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(60, 1730)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">txn_id</text>
+            </g>
+            
+<line x1="200" y1="1800" x2="40" y2="1800" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(40, 1800)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#34d399" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#34d399"  text-anchor="middle">receipt_no</text>
+            </g>
+            
+<line x1="200" y1="1800" x2="60" y2="1870" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(60, 1870)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">amount</text>
+            </g>
+            
+<line x1="200" y1="1800" x2="130" y2="1900" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(130, 1900)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">date</text>
+            </g>
+            
+<line x1="200" y1="1800" x2="220" y2="1910" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(220, 1910)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">mode</text>
+            </g>
+            
+<line x1="200" y1="1800" x2="290" y2="1900" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(290, 1900)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">status</text>
+            </g>
+            
+<line x1="1500" y1="1450" x2="1660" y2="1450" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1660, 1450)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">assign_id</text>
+            </g>
+            
+<line x1="1500" y1="1450" x2="1640" y2="1525" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1640, 1525)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">title</text>
+            </g>
+            
+<line x1="1500" y1="1450" x2="1570" y2="1560" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1570, 1560)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">due_date</text>
+            </g>
+            
+<line x1="1500" y1="1450" x2="1480" y2="1570" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1480, 1570)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">max_marks</text>
+            </g>
+            
+<line x1="1500" y1="1450" x2="1390" y2="1550" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1390, 1550)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">bloom_taxonomy</text>
+            </g>
+            
+<line x1="1950" y1="700" x2="2080" y2="620" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(2080, 620)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#fbbf24" stroke-width="2" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#fbbf24" text-decoration="underline" text-anchor="middle">book_id</text>
+            </g>
+            
+<line x1="1950" y1="700" x2="2120" y2="700" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(2120, 700)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#34d399" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#34d399"  text-anchor="middle">isbn</text>
+            </g>
+            
+<line x1="1950" y1="700" x2="2100" y2="775" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(2100, 775)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">title</text>
+            </g>
+            
+<line x1="1950" y1="700" x2="2040" y2="815" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(2040, 815)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">author</text>
+            </g>
+            
+<line x1="1950" y1="700" x2="1940" y2="820" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1940, 820)">
+                <ellipse cx="0" cy="0" rx="46" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">available</text>
+            </g>
+            
+<line x1="1950" y1="700" x2="1850" y2="810" stroke="#475569" stroke-width="1.5" stroke-dasharray="3,3"/>
+
+            <g transform="translate(1850, 810)">
+                <ellipse cx="0" cy="0" rx="55" ry="19" fill="#0f172a" stroke="#475569" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="11" font-weight="normal" fill="#e2e8f0"  text-anchor="middle">shelf_location</text>
+            </g>
+            
+<line x1="830" y1="930" x2="830" y2="1005" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(830, 1005)">
+                <ellipse cx="0" cy="0" rx="44" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">grade</text>
+            </g>
+            
+<line x1="830" y1="930" x2="910" y2="1005" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(910, 1005)">
+                <ellipse cx="0" cy="0" rx="52" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">internal_marks</text>
+            </g>
+            
+<line x1="830" y1="930" x2="750" y2="1005" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(750, 1005)">
+                <ellipse cx="0" cy="0" rx="52" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">attendance_pct</text>
+            </g>
+            
+<line x1="1070" y1="1450" x2="1070" y2="1380" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(1070, 1380)">
+                <ellipse cx="0" cy="0" rx="52" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">submission_file</text>
+            </g>
+            
+<line x1="1070" y1="1450" x2="1160" y2="1390" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(1160, 1390)">
+                <ellipse cx="0" cy="0" rx="52" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">submission_date</text>
+            </g>
+            
+<line x1="1750" y1="700" x2="1750" y2="635" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(1750, 635)">
+                <ellipse cx="0" cy="0" rx="52" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">issue_date</text>
+            </g>
+            
+<line x1="1750" y1="700" x2="1750" y2="765" stroke="#c084fc" stroke-width="1.5" stroke-dasharray="2,2"/>
+
+            <g transform="translate(1750, 765)">
+                <ellipse cx="0" cy="0" rx="44" ry="17" fill="#0f172a" stroke="#c084fc" stroke-width="1.5" filter="url(#shadow)"/>
+                <text x="0" y="4" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#f3e8ff" text-anchor="middle">due_date</text>
+            </g>
+            
+
+        <g>
+            <polygon points="450,445 505,480 450,515 395,480" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="450" y="484" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">AUTHENTICATES</text>
+        </g>
+        
+
+        <g>
+            <polygon points="880,445 935,480 880,515 825,480" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="880" y="484" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">AUTHENTICATES</text>
+        </g>
+        
+
+        <g>
+            <polygon points="820,445 875,480 820,515 765,480" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="820" y="484" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">ENROLLS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="1280,445 1335,480 1280,515 1225,480" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="1280" y="484" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">EMPLOYS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="1050,665 1105,700 1050,735 995,700" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="1050" y="704" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">OFFERS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="1280,895 1335,930 1280,965 1225,930" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="1280" y="934" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">TEACHES</text>
+        </g>
+        
+
+        <g>
+            <polygon points="830,895 885,930 830,965 775,930" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="830" y="934" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">REGISTERS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="560,1065 615,1100 560,1135 505,1100" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="560" y="1104" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">ATTENDS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="820,1265 875,1300 820,1335 765,1300" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="820" y="1304" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">SCHEDULES</text>
+        </g>
+        
+
+        <g>
+            <polygon points="410,795 465,830 410,865 355,830" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="410" y="834" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">ACHIEVES</text>
+        </g>
+        
+
+        <g>
+            <polygon points="620,1245 675,1280 620,1315 565,1280" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="620" y="1284" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">OWNS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="410,1765 465,1800 410,1835 355,1800" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="410" y="1804" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">LOGS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="1070,1415 1125,1450 1070,1485 1015,1450" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="1070" y="1454" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">SUBMITS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="1280,1265 1335,1300 1280,1335 1225,1300" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="1280" y="1304" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">ASSIGNS</text>
+        </g>
+        
+
+        <g>
+            <polygon points="1750,665 1805,700 1750,735 1695,700" fill="#2e1065" stroke="#c084fc" stroke-width="2.5" filter="url(#glow-purple)"/>
+            <text x="1750" y="704" font-family="system-ui, sans-serif" font-size="11" font-weight="bold" fill="#f3e8ff" text-anchor="middle">BORROWS</text>
+        </g>
+        
+
+        <g transform="translate(210.0, 247.5)">
+            <rect width="180" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="180" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="90.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">USERS</text>
+            <text x="90.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Identity & Auth</text>
+        </g>
+        
+
+        <g transform="translate(950.0, 247.5)">
+            <rect width="200" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">DEPARTMENTS</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Academic Units</text>
+        </g>
+        
+
+        <g transform="translate(520.0, 665.0)">
+            <rect width="200" height="70" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">STUDENTS</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Learner Profiles</text>
+        </g>
+        
+
+        <g transform="translate(1400.0, 665.0)">
+            <rect width="200" height="70" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">FACULTY</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Professors & Staff</text>
+        </g>
+        
+
+        <g transform="translate(950.0, 1115.0)">
+            <rect width="200" height="70" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">COURSES</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Curriculum & Credits</text>
+        </g>
+        
+
+        <g transform="translate(390.0, 1417.5)">
+            <rect width="220" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="220" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="110.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">ATTENDANCE_RECORDS</text>
+            <text x="110.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Daily Lecture Biometrics</text>
+        </g>
+        
+
+        <g transform="translate(120.0, 917.5)">
+            <rect width="200" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">EXAM_RESULTS</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">GTU Grade Ledger</text>
+        </g>
+        
+
+        <g transform="translate(520.0, 1767.5)">
+            <rect width="200" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">FEE_ACCOUNTS</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Student Ledger</text>
+        </g>
+        
+
+        <g transform="translate(90.0, 1767.5)">
+            <rect width="220" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="220" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="110.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">FEE_TRANSACTIONS</text>
+            <text x="110.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Payment Gateway Txns</text>
+        </g>
+        
+
+        <g transform="translate(1400.0, 1417.5)">
+            <rect width="200" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">ASSIGNMENTS</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">Coursework & Tasks</text>
+        </g>
+        
+
+        <g transform="translate(1850.0, 667.5)">
+            <rect width="200" height="65" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="2.5" filter="url(#glow-cyan)"/>
+            <rect width="200" height="26" rx="8" fill="#38bdf8" opacity="0.15"/>
+            <text x="100.0" y="22" font-family="system-ui, sans-serif" font-size="14" font-weight="bold" fill="#38bdf8" text-anchor="middle">LIBRARY_BOOKS</text>
+            <text x="100.0" y="48" font-family="system-ui, sans-serif" font-size="10" font-weight="600" fill="#94a3b8" text-anchor="middle">College Catalog</text>
+        </g>
+        
+</svg>
