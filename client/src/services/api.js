@@ -3,7 +3,11 @@
  * Connects React 19 Frontend with the Node.js + Express Backend
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
+export const API_ORIGIN =
+  import.meta.env.VITE_API_ORIGIN || "http://localhost:5000";
+
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL || `${API_ORIGIN}/api`;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem("authToken");

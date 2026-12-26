@@ -332,6 +332,14 @@ export const sendPasswordResetOtpEmail = async ({ email, name, otpCode }) => {
   }
 };
   
+const escapeEmailHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 export const sendFeeReminderEmail = async ({
   name,
   enrollment,
@@ -340,20 +348,40 @@ export const sendFeeReminderEmail = async ({
   due,
   total,
   paid,
-  targetEmail = "dharmeshpat2710@gmail.com",
+  targetEmail,
 }) => {
   try {
+    const recipient = String(targetEmail || "").trim();
+    if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient)) {
+      return {
+        success: false,
+        message: "Student does not have a valid registered email address on file.",
+      };
+    }
+
     const activeTransporter = await createTransporter();
 
     if (!activeTransporter) {
       console.warn("No mail transporter available.");
-      return { success: false, message: "Mailer not initialized" };
+      return { success: false, message: "Email service is not configured or unavailable." };
     }
 
-    const recipient = targetEmail || process.env.RECEIVER_EMAIL || "dharmeshpat2710@gmail.com";
+    const feePortalUrl = `${String(process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "")}/student/fees`;
+    const safeFeePortalUrl = escapeEmailHtml(feePortalUrl);
+
+    const accountsEmail = process.env.SMTP_USER?.trim() || "accounts@ckpcet.ac.in";
     const senderEmail = process.env.SMTP_USER
-      ? `"CKPCET Accounts Department" <${process.env.SMTP_USER}>`
-      : '"CKPCET Accounts Department" <contact@ckpcet.ac.in>';
+      ? `"CKPCET Accounts Department" <${process.env.SMTP_USER.trim()}>`
+      : '"CKPCET Accounts Department" <accounts@ckpcet.ac.in>';
+
+    const safeName = escapeEmailHtml(name);
+    const safeEnrollment = escapeEmailHtml(enrollment);
+    const safeDepartment = escapeEmailHtml(department);
+    const safeSemester = escapeEmailHtml(semester);
+    const safeDue = escapeEmailHtml(due);
+    const safeTotal = escapeEmailHtml(total);
+    const safePaid = escapeEmailHtml(paid);
+    const safeAccountsEmail = escapeEmailHtml(accountsEmail);
 
     const htmlContent = `
     <!DOCTYPE html>
@@ -384,85 +412,148 @@ export const sendFeeReminderEmail = async ({
     <body>
       <div class="email-container">
         <div class="email-header">
-          <h1>C.K. Pithawala College of Engineering & Technology</h1>
-          <p>GTU Institute Code: 009 · Central Accounts & Finance Cell, Surat</p>
+          <h1>C.K. Pithawala College of Engineering &amp; Technology</h1>
+          <p>GTU Institute Code: 009 · Central Accounts &amp; Finance Cell, Surat</p>
         </div>
 
         <div class="email-body">
-          <span class="urgent-badge">⚠️ Urgent: Fee Payment Reminder</span>
+          <span class="urgent-badge">Fee Payment Reminder</span>
           <h2 style="margin: 0 0 12px; font-size: 18px; color: #0f2f60;">
             Pending Semester Tuition Fee Notice
           </h2>
           <p style="margin: 0 0 20px; font-size: 14px; line-height: 1.6; color: #475569;">
-            Dear <strong>${name}</strong> (Enrollment No: <code>${enrollment}</code>),<br/>
+            Dear <strong>${safeName}</strong> (Enrollment No: <code>${safeEnrollment}</code>),<br/>
             This is an official automated notification from the CKPCET Accounts Department regarding your outstanding semester fee balance.
           </p>
 
           <div class="due-card">
             <p class="due-title">Outstanding Fee Amount Due</p>
-            <div class="due-amount">${due}</div>
+            <div class="due-amount">${safeDue}</div>
             <p class="due-note">Please complete payment before the upcoming term registration deadline to avoid late administrative fines.</p>
           </div>
 
           <div class="student-box">
             <div class="info-row">
               <span class="info-label">Student Name:</span>
-              <span class="info-val">${name}</span>
+              <span class="info-val">${safeName}</span>
             </div>
             <div class="info-row">
               <span class="info-label">Enrollment Number:</span>
-              <span class="info-val">${enrollment}</span>
+              <span class="info-val">${safeEnrollment}</span>
             </div>
             <div class="info-row">
               <span class="info-label">Department:</span>
-              <span class="info-val">${department}</span>
+              <span class="info-val">${safeDepartment}</span>
             </div>
             <div class="info-row">
               <span class="info-label">Current Semester:</span>
-              <span class="info-val">Semester ${semester}</span>
+              <span class="info-val">Semester ${safeSemester}</span>
             </div>
             <div class="info-row">
               <span class="info-label">Total Term Fee:</span>
-              <span class="info-val">${total}</span>
+              <span class="info-val">${safeTotal}</span>
             </div>
             <div class="info-row" style="margin-bottom: 0;">
               <span class="info-label">Amount Paid So Far:</span>
-              <span class="info-val" style="color: #16a34a;">${paid}</span>
+              <span class="info-val" style="color: #16a34a;">${safePaid}</span>
             </div>
           </div>
 
           <div class="cta-box">
-            <a href="http://localhost:5173/student/fees" class="pay-btn">
+            <a href="${safeFeePortalUrl}" class="pay-btn">
               Pay Online via Student Portal →
             </a>
             <p style="margin: 12px 0 0; font-size: 12px; color: #64748b;">
-              Instant automated receipt generation available with UPI / NetBanking payment options.
+              Review your ledger and generate receipts through the Student Portal.
             </p>
           </div>
         </div>
 
         <div class="email-footer">
-          C.K. Pithawala College of Engineering & Technology, Dumas Road, Surat – 395007<br/>
-          Official Accounts Desk: dharmeshpat2710@gmail.com · Smart AI Campus Management System
+          C.K. Pithawala College of Engineering &amp; Technology, Dumas Road, Surat – 395007<br/>
+          Official Accounts Desk: ${safeAccountsEmail}
         </div>
       </div>
     </body>
     </html>
     `;
 
+    const cleanSubjectName = String(name || "").replace(/[\r\n]+/g, " ").trim();
+    const cleanSubjectEnr = String(enrollment || "").replace(/[\r\n]+/g, " ").trim();
+    const cleanSubjectDue = String(due || "").replace(/[\r\n]+/g, " ").trim();
+
     const mailOptions = {
       from: senderEmail,
       to: recipient,
-      subject: `[CKPCET Fee Reminder] Outstanding Semester Fee Due for ${name} (${enrollment}) - ${due}`,
-      text: `Dear ${name} (${enrollment}),\n\nThis is an official payment reminder from CKPCET Accounts Department regarding your outstanding semester fee of ${due}.\n\nTotal Fee: ${total}\nPaid: ${paid}\nDue: ${due}\n\nPlease pay online via the Student Portal: http://localhost:5173/student/fees\n\nAccounts Desk: dharmeshpat2710@gmail.com`,
+      subject: `[CKPCET Fee Reminder] Outstanding Semester Fee Due for ${cleanSubjectName} (${cleanSubjectEnr}) - ${cleanSubjectDue}`,
+      text: `Dear ${cleanSubjectName} (${cleanSubjectEnr}),\n\nThis is an official payment reminder from CKPCET Accounts Department regarding your outstanding semester fee of ${cleanSubjectDue}.\n\nTotal Fee: ${total}\nPaid: ${paid}\nDue: ${due}\n\nPlease pay via the Student Portal: ${feePortalUrl}\n\nAccounts Desk: ${accountsEmail}`,
       html: htmlContent,
     };
 
     const info = await activeTransporter.sendMail(mailOptions);
-    console.log(`💳 Fee Reminder Email dispatched to ${recipient} for student ${name} (${enrollment})`);
+    console.log(`Fee Reminder Email dispatched to ${recipient} for student ${cleanSubjectName} (${cleanSubjectEnr})`);
     return { success: true, messageId: info.messageId, deliveredTo: recipient };
   } catch (error) {
     console.error("Error sending fee reminder email:", error);
+    return { success: false, message: error.message, error: error.message };
+  }
+};
+
+export const sendEmailChangeOtpEmail = async ({ email, name, otpCode, enrollment }) => {
+  try {
+    const activeTransporter = await createTransporter();
+    if (!activeTransporter) {
+      return { success: false, message: "Mailer not initialized" };
+    }
+
+    const senderEmail = process.env.SMTP_USER
+      ? `"CKPCET Student Portal" <${process.env.SMTP_USER}>`
+      : '"CKPCET Student Portal" <auth@ckpcet.ac.in>';
+
+    const htmlContent = `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f1f5f9; margin: 0; padding: 20px; color: #1e293b; }
+        .email-container { max-width: 540px; margin: 0 auto; background: #ffffff; border-radius: 16px; overflow: hidden; border: 1px solid #e2e8f0; }
+        .email-header { background: linear-gradient(135deg, #0b3c7a 0%, #1d4ed8 100%); padding: 28px 24px; text-align: center; color: #ffffff; }
+        .email-header h1 { margin: 0; font-size: 19px; font-weight: 800; }
+        .email-body { padding: 30px 26px; text-align: center; }
+        .otp-box { background: #eff6ff; border: 2px dashed #2563eb; border-radius: 14px; padding: 18px; margin: 20px auto; max-width: 280px; }
+        .otp-code { font-size: 32px; font-weight: 900; letter-spacing: 0.24em; color: #0b3c7a; font-family: 'Courier New', monospace; margin: 0; }
+      </style>
+    </head>
+    <body>
+      <div class="email-container">
+        <div class="email-header">
+          <h1>CKPCET Email Verification</h1>
+        </div>
+        <div class="email-body">
+          <p>Hello <strong>${name}</strong> (${enrollment}),</p>
+          <p>Use this one-time code to verify your new email address on your student profile:</p>
+          <div class="otp-box">
+            <p class="otp-code">${otpCode}</p>
+          </div>
+          <p style="font-size: 13px; color: #64748b;">This code expires in 10 minutes. If you did not request an email change, ignore this message.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+    `;
+
+    const info = await activeTransporter.sendMail({
+      from: senderEmail,
+      to: email,
+      subject: `[CKPCET] Verify New Student Email (${otpCode})`,
+      text: `Hello ${name} (${enrollment}),\n\nYour OTP to verify your new student profile email is: ${otpCode}\nIt expires in 10 minutes.`,
+      html: htmlContent,
+    });
+
+    return { success: true, messageId: info.messageId, deliveredTo: email };
+  } catch (error) {
+    console.error("Error sending email-change OTP:", error);
     return { success: false, error: error.message };
   }
 };

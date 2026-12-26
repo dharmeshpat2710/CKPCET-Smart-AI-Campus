@@ -1,332 +1,539 @@
-import "./Settings.css";
+import { useState, useEffect, useCallback, useRef, useId } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   User,
   Bell,
   Lock,
-  Globe,
   LogOut,
   ShieldCheck,
-  Smartphone,
   CheckCircle2,
-  Key,
-  GraduationCap,
-  Sparkles,
+  AlertCircle,
+  RefreshCw,
+  X,
 } from "lucide-react";
-import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import users from "../../data/users";
+import { API_BASE_URL } from "../../services/api";
+import "./Settings.css";
 
 function Settings() {
   const navigate = useNavigate();
+  const pwdDialogRef = useRef(null);
+  const pwdModalTitleId = useId();
+  const currentPwdId = useId();
+  const newPwdId = useId();
+  const confirmPwdId = useId();
+  const examToggleId = useId();
+  const assignmentToggleId = useId();
+  const feeToggleId = useId();
 
-  // Retrieve dynamic student data from localStorage with fallback to users list
-  const getStudentData = () => {
-    let user = null;
-    try {
-      user = JSON.parse(localStorage.getItem("user") || "null");
-    } catch (e) {}
+  const [student, setStudent] = useState(null);
+  const [preferences, setPreferences] = useState({
+    examAlerts: true,
+    assignmentAlerts: true,
+    feeAlerts: true,
+  });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-    if (user) {
-      const matched = users.find(
-        (u) =>
-          (u.enrollment && u.enrollment === user.enrollment) ||
-          (u.email && u.email.toLowerCase() === user.email?.toLowerCase())
-      );
-      return {
-        name: user.name || matched?.name || "Student",
-        enrollment: user.enrollment || matched?.enrollment || "240090116038",
-        department: user.department || matched?.department || "Information Technology",
-        semester: user.semester || matched?.semester || "Semester 5",
-        division: user.division || matched?.division || "A",
-        email: user.email || matched?.email || "student@ckpcet.ac.in",
-      };
-    }
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [statusBanner, setStatusBanner] = useState("");
+  const [prefError, setPrefError] = useState("");
 
-    return {
-      name: "Dharmesh Patel",
-      enrollment: "240090116038",
-      department: "Information Technology",
-      semester: "Semester 5",
-      division: "A",
-      email: "dharmeshpat2710@gmail.com",
-    };
-  };
-
-  const [student, setStudent] = useState(getStudentData);
-
-  // Ensure body doesn't retain dark-theme if it was previously set
-  useEffect(() => {
-    document.body.classList.remove("dark-theme");
-    localStorage.removeItem("theme");
-    setStudent(getStudentData());
-  }, []);
-
-  const [examAlerts, setExamAlerts] = useState(true);
-  const [assignmentAlerts, setAssignmentAlerts] = useState(true);
-  const [feeAlerts, setFeeAlerts] = useState(true);
-  const [twoFactorAuth, setTwoFactorAuth] = useState(true);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
-
   const [passwordData, setPasswordData] = useState({
-    current: "",
+    currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [pwdError, setPwdError] = useState("");
 
-  const handleLogout = () => {
-    const confirmLogout = window.confirm("Are you sure you want to logout from the Student Portal?");
-    if (!confirmLogout) return;
-
-    localStorage.removeItem("user");
+  const handleUnauthorized = useCallback(() => {
     localStorage.removeItem("authToken");
-    navigate("/login");
-  };
+    localStorage.removeItem("user");
+    navigate("/login", { replace: true });
+  }, [navigate]);
 
-  const handlePasswordSubmit = (e) => {
-    e.preventDefault();
-    if (!passwordData.current) {
-      alert("Please enter your current password.");
+  const fetchSettings = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+
+    if (!token || !storedUser || storedUser.role !== "student") {
+      handleUnauthorized();
       return;
     }
-    if (passwordData.newPassword.length < 8) {
-      alert("New password must be at least 8 characters long.");
+
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/student/settings`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected response from campus server.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.profile) {
+        throw new Error(data?.message || "Failed to load account settings.");
+      }
+
+      setStudent(data.profile);
+      setPreferences({
+        examAlerts: Boolean(data.preferences?.examAlerts),
+        assignmentAlerts: Boolean(data.preferences?.assignmentAlerts),
+        feeAlerts: Boolean(data.preferences?.feeAlerts),
+      });
+    } catch (err) {
+      setLoadError(err.message || "Unable to connect to campus server.");
+      setStudent(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    document.body.classList.remove("dark-theme");
+    localStorage.removeItem("theme");
+    fetchSettings();
+  }, [fetchSettings]);
+
+  useEffect(() => {
+    const dialog = pwdDialogRef.current;
+    if (!dialog) return;
+    if (showPasswordModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!showPasswordModal && dialog.open) {
+      dialog.close();
+    }
+  }, [showPasswordModal]);
+
+  const handleTogglePreference = async (key) => {
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    const previous = { ...preferences };
+    const nextPrefs = { ...preferences, [key]: !preferences[key] };
+    setPreferences(nextPrefs);
+    setSavingPrefs(true);
+    setPrefError("");
+    setStatusBanner("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/student/settings`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(nextPrefs),
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Could not save notification preferences.");
+      }
+
+      setPreferences(data.preferences);
+      setStatusBanner("Notification preferences saved.");
+      setTimeout(() => setStatusBanner(""), 3500);
+    } catch (err) {
+      // Revert toggle on failure
+      setPreferences(previous);
+      setPrefError(err.message || "Failed to save notification preference.");
+    } finally {
+      setSavingPrefs(false);
+    }
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwdError("");
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    if (!passwordData.currentPassword) {
+      setPwdError("Please enter your current password.");
+      return;
+    }
+    if (
+      passwordData.newPassword.length < 8 ||
+      !/[A-Za-z]/.test(passwordData.newPassword) ||
+      !/\d/.test(passwordData.newPassword)
+    ) {
+      setPwdError(
+        "New password must be at least 8 characters and include at least one letter and one number."
+      );
       return;
     }
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      alert("New password and confirm password do not match.");
+      setPwdError("New password and confirm password do not match.");
       return;
     }
 
-    alert(`Password updated successfully for GTU Enrollment ${student.enrollment}!`);
-    setShowPasswordModal(false);
-    setPasswordData({ current: "", newPassword: "", confirmPassword: "" });
+    setChangingPassword(true);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword,
+        }),
+      });
+
+      if (res.status === 401) {
+        setShowPasswordModal(false);
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Could not update password.");
+      }
+
+      setShowPasswordModal(false);
+      setPasswordData({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setStatusBanner(data.message || "Password updated successfully.");
+      setTimeout(() => setStatusBanner(""), 4500);
+    } catch (err) {
+      setPwdError(err.message || "Failed to update password.");
+    } finally {
+      setChangingPassword(false);
+    }
   };
 
-  return (
-    <div className="settings-page">
-      <div className="page-header">
-        <p className="page-tag">STUDENT PORTAL</p>
-        <h1>Account & System Settings</h1>
-        <p>Manage your academic profile, notification channels, and security settings.</p>
+  const handleLogout = () => {
+    localStorage.removeItem("user");
+    localStorage.removeItem("authToken");
+    navigate("/login", { replace: true });
+  };
+
+  if (loading) {
+    return (
+      <div className="sp-page sset-page">
+        <div className="sp-state" role="status" aria-live="polite">
+          <div className="sp-spinner" aria-hidden="true" />
+          <h2>Loading settings</h2>
+          <p>Fetching your verified account details and preferences...</p>
+        </div>
       </div>
+    );
+  }
 
-      <div className="settings-grid">
-        {/* STUDENT ACADEMIC PROFILE */}
-        <div className="setting-card">
-          <div className="card-title">
-            <User size={22} />
-            <h2>Student Academic Profile</h2>
-          </div>
-
-          <div className="setting-item">
-            <label>Student Full Name</label>
-            <input type="text" value={student.name} readOnly />
-          </div>
-
-          <div className="setting-item">
-            <label>GTU Enrollment Number</label>
-            <input type="text" value={student.enrollment} readOnly />
-          </div>
-
-          <div className="setting-item">
-            <label>Department & Semester</label>
-            <input
-              type="text"
-              value={`${student.department} — ${student.semester} (Div ${student.division})`}
-              readOnly
-            />
-          </div>
-
-          <div className="setting-item">
-            <label>Registered College Email</label>
-            <input type="email" value={student.email} readOnly />
-          </div>
-        </div>
-
-        {/* NOTIFICATION PREFERENCES */}
-        <div className="setting-card">
-          <div className="card-title">
-            <Bell size={22} />
-            <h2>Notification Channels</h2>
-          </div>
-
-          <div className="toggle-row">
-            <div>
-              <strong>GTU Examination & Circulars</strong>
-              <div className="text-muted small">Receive immediate hall ticket & exam schedule alerts</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={examAlerts}
-              onChange={() => setExamAlerts(!examAlerts)}
-            />
-          </div>
-
-          <hr className="my-2" />
-
-          <div className="toggle-row">
-            <div>
-              <strong>Assignment & Lab Deadlines</strong>
-              <div className="text-muted small">48-hour automated reminders before submission due dates</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={assignmentAlerts}
-              onChange={() => setAssignmentAlerts(!assignmentAlerts)}
-            />
-          </div>
-
-          <hr className="my-2" />
-
-          <div className="toggle-row">
-            <div>
-              <strong>Fee Payment & MYSY Scholarship</strong>
-              <div className="text-muted small">Semester fee due alerts and renewal notifications</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={feeAlerts}
-              onChange={() => setFeeAlerts(!feeAlerts)}
-            />
-          </div>
-        </div>
-
-        {/* SECURITY & AUTHENTICATION */}
-        <div className="setting-card">
-          <div className="card-title">
-            <Lock size={22} />
-            <h2>Security & 2FA</h2>
-          </div>
-
-          <div className="toggle-row mb-3">
-            <div>
-              <strong>Two-Factor OTP Verification (2FA)</strong>
-              <div className="text-muted small">Send 6-digit OTP to +91 78628 24298 on login</div>
-            </div>
-            <input
-              type="checkbox"
-              checked={twoFactorAuth}
-              onChange={() => setTwoFactorAuth(!twoFactorAuth)}
-            />
-          </div>
-
-          <div className="d-flex flex-column gap-2 mt-4">
-            <button
-              type="button"
-              className="setting-btn"
-              onClick={() => setShowPasswordModal(true)}
-            >
-              <ShieldCheck size={18} /> Change Portal Password
-            </button>
-          </div>
-        </div>
-
-        {/* ACTIVE SESSION & LOGOUT */}
-        <div className="setting-card action-card">
-          <div className="card-title">
-            <Smartphone size={22} />
-            <h2>Active Session</h2>
-          </div>
-
-          <div className="p-3 bg-light rounded-3 mb-3 border">
-            <div className="d-flex align-items-center gap-2 mb-1">
-              <CheckCircle2 size={16} className="text-success" />
-              <strong className="small">Current Device: Chrome / Windows 11</strong>
-            </div>
-            <div className="text-muted small">IP: 103.24.89.12 (Surat, Gujarat)</div>
-            <div className="text-muted small">Session: Active GTU Student Token</div>
-          </div>
-
+  if (loadError || !student) {
+    return (
+      <div className="sp-page sset-page">
+        <div className="sp-state sp-state--error" role="alert">
+          <AlertCircle size={32} className="sp-state-icon--error" />
+          <h2>Could not load settings</h2>
+          <p>{loadError || "Settings data is currently unavailable."}</p>
           <button
             type="button"
-            className="logout-btn border-0"
-            onClick={handleLogout}
+            className="sp-btn sp-btn--primary"
+            onClick={fetchSettings}
           >
-            <LogOut size={18} /> Logout of Student Portal
+            <RefreshCw size={16} />
+            Try Again
           </button>
         </div>
       </div>
+    );
+  }
 
-      {/* CHANGE PASSWORD MODAL */}
-      {showPasswordModal && (
-        <div className="password-modal-overlay">
-          <div className="password-modal">
-            <div className="password-modal-header">
-              <h2>Change Portal Password</h2>
-              <button
-                className="close-btn"
-                onClick={() => setShowPasswordModal(false)}
-              >
-                ✕
-              </button>
-            </div>
+  return (
+    <div className="sp-page sset-page">
+      <header className="sp-header">
+        <div>
+          <p className="sp-kicker">STUDENT PORTAL</p>
+          <h1>Account &amp; System Settings</h1>
+          <p className="sp-subtitle">
+            Manage your notification preferences and account security.
+          </p>
+        </div>
+      </header>
 
-            <form onSubmit={handlePasswordSubmit} className="password-form">
-              <div>
-                <label>Current Password</label>
-                <input
-                  type="password"
-                  placeholder="Enter current password"
-                  value={passwordData.current}
-                  onChange={(e) =>
-                    setPasswordData({
-                      ...passwordData,
-                      current: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              <div>
-                <label>New Password (Min 8 Characters)</label>
-                <input
-                  type="password"
-                  placeholder="Enter new strong password"
-                  value={passwordData.newPassword}
-                  onChange={(e) =>
-                    setPasswordData({
-                      ...passwordData,
-                      newPassword: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              <div>
-                <label>Confirm New Password</label>
-                <input
-                  type="password"
-                  placeholder="Re-enter new password"
-                  value={passwordData.confirmPassword}
-                  onChange={(e) =>
-                    setPasswordData({
-                      ...passwordData,
-                      confirmPassword: e.target.value,
-                    })
-                  }
-                  required
-                />
-              </div>
-
-              <div className="password-actions">
-                <button
-                  type="button"
-                  className="cancel-btn"
-                  onClick={() => setShowPasswordModal(false)}
-                >
-                  Cancel
-                </button>
-
-                <button type="submit" className="update-btn">
-                  Update Password
-                </button>
-              </div>
-            </form>
-          </div>
+      {statusBanner && (
+        <div className="sp-alert sp-alert--success" role="status">
+          <CheckCircle2 size={20} />
+          <span>{statusBanner}</span>
         </div>
       )}
+
+      {prefError && (
+        <div className="sp-alert sp-alert--error" role="alert">
+          <AlertCircle size={20} />
+          <span>{prefError}</span>
+        </div>
+      )}
+
+      <div className="sset-grid">
+        {/* Student Academic Summary */}
+        <section className="sp-card sset-card">
+          <div className="sset-card-title">
+            <User size={21} aria-hidden="true" />
+            <h2>Student Account Summary</h2>
+          </div>
+
+          <div className="sset-field">
+            <span>Full Name</span>
+            <strong>{student.name}</strong>
+          </div>
+
+          <div className="sset-field">
+            <span>GTU Enrollment Number</span>
+            <strong>{student.enrollment}</strong>
+          </div>
+
+          <div className="sset-field">
+            <span>Department &amp; Semester</span>
+            <strong>
+              {student.department} — {student.semester} (Div {student.division})
+            </strong>
+          </div>
+
+          <div className="sset-field">
+            <span>Registered Email</span>
+            <strong>{student.email}</strong>
+          </div>
+        </section>
+
+        {/* Notification Preferences */}
+        <section className="sp-card sset-card">
+          <div className="sset-card-title">
+            <Bell size={21} aria-hidden="true" />
+            <h2>Notification Preferences</h2>
+          </div>
+
+          <div className="sset-toggle-row">
+            <label htmlFor={examToggleId}>
+              <strong>GTU Examination &amp; Circulars</strong>
+              <span>Hall ticket, timetable, and exam schedule alerts</span>
+            </label>
+            <input
+              id={examToggleId}
+              type="checkbox"
+              checked={preferences.examAlerts}
+              disabled={savingPrefs}
+              onChange={() => handleTogglePreference("examAlerts")}
+            />
+          </div>
+
+          <div className="sset-toggle-row">
+            <label htmlFor={assignmentToggleId}>
+              <strong>Assignment &amp; Lab Deadlines</strong>
+              <span>Reminders for upcoming coursework submissions</span>
+            </label>
+            <input
+              id={assignmentToggleId}
+              type="checkbox"
+              checked={preferences.assignmentAlerts}
+              disabled={savingPrefs}
+              onChange={() => handleTogglePreference("assignmentAlerts")}
+            />
+          </div>
+
+          <div className="sset-toggle-row">
+            <label htmlFor={feeToggleId}>
+              <strong>Fee Payment &amp; Scholarship Alerts</strong>
+              <span>Semester fee due reminders and scholarship updates</span>
+            </label>
+            <input
+              id={feeToggleId}
+              type="checkbox"
+              checked={preferences.feeAlerts}
+              disabled={savingPrefs}
+              onChange={() => handleTogglePreference("feeAlerts")}
+            />
+          </div>
+        </section>
+
+        {/* Password & Session */}
+        <section className="sp-card sset-card">
+          <div className="sset-card-title">
+            <Lock size={21} aria-hidden="true" />
+            <h2>Security &amp; Session</h2>
+          </div>
+
+          <p className="sset-sec-note">
+            Keep your portal account protected with a strong password containing
+            letters and numbers.
+          </p>
+
+          <div className="sset-actions-col">
+            <button
+              type="button"
+              className="sp-btn sp-btn--primary"
+              onClick={() => {
+                setPwdError("");
+                setPasswordData({
+                  currentPassword: "",
+                  newPassword: "",
+                  confirmPassword: "",
+                });
+                setShowPasswordModal(true);
+              }}
+            >
+              <ShieldCheck size={18} />
+              Change Portal Password
+            </button>
+
+            <button
+              type="button"
+              className="sp-btn sset-logout-btn"
+              onClick={handleLogout}
+            >
+              <LogOut size={18} />
+              Logout of Student Portal
+            </button>
+          </div>
+        </section>
+      </div>
+
+      {/* Change Password Modal (<dialog>) */}
+      <dialog
+        ref={pwdDialogRef}
+        className="sset-dialog"
+        aria-labelledby={pwdModalTitleId}
+        onCancel={(e) => {
+          e.preventDefault();
+          if (!changingPassword) setShowPasswordModal(false);
+        }}
+      >
+        <div className="sset-dialog-inner">
+          <div className="sset-dialog-header">
+            <h1 id={pwdModalTitleId}>Change Portal Password</h1>
+            <button
+              type="button"
+              className="sset-close-btn"
+              aria-label="Close password modal"
+              onClick={() => !changingPassword && setShowPasswordModal(false)}
+              disabled={changingPassword}
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <form onSubmit={handlePasswordSubmit} className="sset-pwd-form" noValidate>
+            <div className="sset-form-field">
+              <label htmlFor={currentPwdId}>Current Password</label>
+              <input
+                id={currentPwdId}
+                type="password"
+                placeholder="Enter current password"
+                value={passwordData.currentPassword}
+                onChange={(e) =>
+                  setPasswordData({
+                    ...passwordData,
+                    currentPassword: e.target.value,
+                  })
+                }
+                disabled={changingPassword}
+                required
+                autoFocus
+              />
+            </div>
+
+            <div className="sset-form-field">
+              <label htmlFor={newPwdId}>
+                New Password (8+ chars, letter &amp; number)
+              </label>
+              <input
+                id={newPwdId}
+                type="password"
+                placeholder="Enter new strong password"
+                value={passwordData.newPassword}
+                onChange={(e) =>
+                  setPasswordData({
+                    ...passwordData,
+                    newPassword: e.target.value,
+                  })
+                }
+                disabled={changingPassword}
+                required
+              />
+            </div>
+
+            <div className="sset-form-field">
+              <label htmlFor={confirmPwdId}>Confirm New Password</label>
+              <input
+                id={confirmPwdId}
+                type="password"
+                placeholder="Re-enter new password"
+                value={passwordData.confirmPassword}
+                onChange={(e) =>
+                  setPasswordData({
+                    ...passwordData,
+                    confirmPassword: e.target.value,
+                  })
+                }
+                disabled={changingPassword}
+                required
+              />
+            </div>
+
+            {pwdError && (
+              <div className="sp-alert sp-alert--error" role="alert">
+                <AlertCircle size={18} />
+                <span>{pwdError}</span>
+              </div>
+            )}
+
+            <div className="sset-dialog-footer">
+              <button
+                type="button"
+                className="sp-btn sp-btn--ghost"
+                onClick={() => setShowPasswordModal(false)}
+                disabled={changingPassword}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="sp-btn sp-btn--primary"
+                disabled={changingPassword}
+              >
+                {changingPassword ? "Updating..." : "Update Password"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </dialog>
     </div>
   );
 }

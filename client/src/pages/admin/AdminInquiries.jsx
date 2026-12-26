@@ -1,256 +1,446 @@
-import { useState, useEffect } from "react";
-import "./AdminInquiries.css";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Mail,
   Search,
   CheckCircle2,
   Trash2,
-  Reply,
   Clock,
-  User,
   Phone,
-  Tag,
   Download,
   AlertCircle,
   Building2,
   Inbox,
   RefreshCw,
-  Sparkles,
-  ShieldCheck,
   Send,
+  X,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadBlob } from "../../utils/downloadHelper";
+import "./AdminInquiries.css";
+
+function clearSessionAndRedirect(navigate) {
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("user");
+  localStorage.removeItem("facultyProfile");
+  localStorage.removeItem("studentProfile");
+  localStorage.removeItem("userProfile");
+  navigate("/login", { replace: true });
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getInitials(name) {
+  if (!name) return "CK";
+  const parts = String(name).trim().split(/\s+/);
+  if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+  return String(name).slice(0, 2).toUpperCase();
+}
 
 function AdminInquiries() {
+  const navigate = useNavigate();
+
   const [inquiries, setInquiries] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [statusBanner, setStatusBanner] = useState({ type: "", text: "" });
+
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [selectedInquiry, setSelectedInquiry] = useState(null);
+  const [mutatingId, setMutatingId] = useState("");
 
-  const fetchInquiries = async () => {
+  const fetchInquiries = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
     try {
-      setLoading(true);
-      const res = await fetch("http://localhost:5000/api/public/inquiries");
-      const data = await res.json();
-      if (data.success && data.inquiries) {
-        setInquiries(data.inquiries);
-        if (data.inquiries.length > 0 && !selectedInquiry) {
-          setSelectedInquiry(data.inquiries[0]);
-        }
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+    const role = storedUser?.role || localStorage.getItem("userRole");
+    if (!token || (role && role !== "admin")) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/inquiries`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Unable to load campus inquiries.");
+      }
+
+      const rows = Array.isArray(data.inquiries) ? data.inquiries : [];
+      setInquiries(rows);
+      setSelectedInquiry((prev) => {
+        if (!prev) return rows[0] || null;
+        return rows.find((r) => r.id === prev.id) || rows[0] || null;
+      });
     } catch (err) {
-      console.log("Could not fetch inquiries live, using default dataset:", err);
-      const sample = [
-        {
-          id: "INQ_1787381969793",
-          name: "Sneha Desai",
-          email: "sneha.desai@gmail.com",
-          phone: "+91 97243 00000",
-          subject: "Training & Placements",
-          message: "Requesting details on upcoming TCS and Infosys placement rounds for Sem 5 IT students.",
-          receivedAt: new Date().toISOString(),
-          status: "Unread",
-        },
-        {
-          id: "INQ_1787381920948",
-          name: "Dharmesh Patel",
-          email: "dharmeshpat2710@gmail.com",
-          phone: "+91 98765 43210",
-          subject: "Admissions & ACPC",
-          message: "Hello, I want to inquire regarding GTU Code 009 ACPC Round 2 cutoff for B.E. Information Technology.",
-          receivedAt: new Date(Date.now() - 3600000).toISOString(),
-          status: "Unread",
-        },
-        {
-          id: "INQ_1787381800120",
-          name: "Dr. Rajesh Kumar",
-          email: "rajesh.kumar@ckpcet.ac.in",
-          phone: "+91 98765 43211",
-          subject: "Academics & GTU",
-          message: "Internal continuous evaluation marksheets for B.E. Semester 5 are locked for IQAC review.",
-          receivedAt: new Date(Date.now() - 86400000).toISOString(),
-          status: "Responded",
-        },
-      ];
-      setInquiries(sample);
-      if (!selectedInquiry) setSelectedInquiry(sample[0]);
+      setError(err.message || "Failed to fetch inquiries from server.");
     } finally {
       setLoading(false);
     }
-  };
+  }, [navigate]);
 
   useEffect(() => {
     fetchInquiries();
-  }, []);
+  }, [fetchInquiries]);
 
-  const handleToggleStatus = async (id) => {
-    const currentItem = inquiries.find((i) => i.id === id);
-    const nextStatus = currentItem?.status === "Unread" ? "Responded" : "Unread";
-
-    setInquiries((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? { ...item, status: nextStatus }
-          : item
-      )
-    );
-    if (selectedInquiry?.id === id) {
-      setSelectedInquiry((prev) => ({
-        ...prev,
-        status: nextStatus,
-      }));
+  const handleToggleStatus = async (inquiry) => {
+    if (!inquiry || mutatingId) return;
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
     }
+
+    const nextStatus = inquiry.status === "Unread" ? "Responded" : "Unread";
+    setMutatingId(inquiry.id);
+    setStatusBanner({ type: "", text: "" });
 
     try {
-      await fetch(`http://localhost:5000/api/public/inquiries/${encodeURIComponent(id)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: nextStatus }),
+      const res = await fetch(
+        `${API_BASE_URL}/admin/inquiries/${encodeURIComponent(inquiry.id)}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ status: nextStatus }),
+        }
+      );
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to update inquiry status.");
+      }
+
+      const confirmed = data.inquiry || { ...inquiry, status: nextStatus };
+      setInquiries((prev) =>
+        prev.map((item) => (item.id === inquiry.id ? confirmed : item))
+      );
+      setSelectedInquiry((prev) =>
+        prev && prev.id === inquiry.id ? confirmed : prev
+      );
+      setStatusBanner({
+        type: "success",
+        text: data.message || `Inquiry marked as ${nextStatus}.`,
       });
     } catch (err) {
-      console.warn("Live status update warning:", err);
+      setStatusBanner({
+        type: "error",
+        text: err.message || "Could not update inquiry status.",
+      });
+    } finally {
+      setMutatingId("");
     }
   };
 
-  const handleDelete = async (id, name) => {
-    if (window.confirm(`Are you sure you want to delete inquiry record from "${name}"?`)) {
-      try {
-        await fetch(`http://localhost:5000/api/public/inquiries/${encodeURIComponent(id)}`, {
+  const handleDelete = async (inquiry) => {
+    if (!inquiry || mutatingId) return;
+    if (
+      !window.confirm(
+        `Delete inquiry record from "${inquiry.name}"? This action cannot be undone.`
+      )
+    ) {
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setMutatingId(inquiry.id);
+    setStatusBanner({ type: "", text: "" });
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/admin/inquiries/${encodeURIComponent(inquiry.id)}`,
+        {
           method: "DELETE",
-        });
-      } catch (err) {
-        console.warn("Live delete warning:", err);
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
-      const remaining = inquiries.filter((item) => item.id !== id);
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to delete inquiry record.");
+      }
+
+      const remaining = inquiries.filter((item) => item.id !== inquiry.id);
       setInquiries(remaining);
-      if (selectedInquiry?.id === id) {
-        setSelectedInquiry(remaining[0] || null);
-      }
+      setSelectedInquiry((prev) =>
+        prev && prev.id === inquiry.id ? remaining[0] || null : prev
+      );
+      setStatusBanner({
+        type: "success",
+        text: data.message || "Inquiry removed from inbox.",
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: "error",
+        text: err.message || "Could not delete inquiry record.",
+      });
+    } finally {
+      setMutatingId("");
     }
   };
 
-  const handleExportInquiries = () => {
-    const html = `<!DOCTYPE html><html><head><title>CKPCET Inbound Public Inquiries Register</title><style>body{font-family:sans-serif;padding:30px;line-height:1.6;}table{width:100%;border-collapse:collapse;margin-top:15px;}th,td{border:1px solid #ccc;padding:10px;text-align:left;}th{background:#0f3460;color:#fff;}h2,h3{color:#0f3460;margin:4px 0;}</style></head><body><h2>C.K. Pithawala College of Engineering & Technology</h2><h3>Public Inquiries & Communications Register (Official Desk: contact@ckpcet.ac.in)</h3><p><strong>GTU Institute Code:</strong> 009 | <strong>Total Messages:</strong> ${inquiries.length} | <strong>Exported On:</strong> ${new Date().toLocaleString("en-IN")}</p><table><thead><tr><th>Tracking Ref</th><th>Sender Name</th><th>Email & Phone</th><th>Subject Category</th><th>Inquiry Message</th><th>Received At</th><th>Status</th></tr></thead><tbody>${inquiries.map(i => `<tr><td><code>${i.id}</code></td><td><strong>${i.name}</strong></td><td>${i.email}<br/>${i.phone}</td><td>${i.subject}</td><td>${i.message}</td><td>${new Date(i.receivedAt).toLocaleDateString()}</td><td>${i.status}</td></tr>`).join('')}</tbody></table></body></html>`;
-    downloadBlob(`CKPCET_Inquiries_Register_${new Date().toISOString().slice(0, 10)}.html`, html);
+  const handleDownloadReport = () => {
+    const rowsHtml = filteredInquiries
+      .map(
+        (i) => `
+        <tr>
+          <td>${escapeHtml(i.id)}</td>
+          <td><strong>${escapeHtml(i.name)}</strong></td>
+          <td>${escapeHtml(i.email)}<br/>${escapeHtml(i.phone)}</td>
+          <td>${escapeHtml(i.subject)}</td>
+          <td>${escapeHtml(i.message)}</td>
+          <td>${escapeHtml(new Date(i.receivedAt).toLocaleString("en-IN"))}</td>
+          <td>${escapeHtml(i.status)}</td>
+        </tr>`
+      )
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CKPCET Public Inquiries Report</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; padding: 30px; line-height: 1.5; }
+    h1 { color: #0b3c7a; margin: 0 0 4px; }
+    .meta { color: #475569; font-size: 13px; margin-bottom: 18px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #cbd5e1; padding: 9px 10px; text-align: left; font-size: 13px; vertical-align: top; }
+    th { background: #0b3c7a; color: #ffffff; }
+    tr:nth-child(even) td { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <h1>C. K. Pithawala College of Engineering &amp; Technology</h1>
+  <div class="meta">Public Inquiries &amp; Communications Report · Messages: ${escapeHtml(filteredInquiries.length)} · Generated: ${escapeHtml(new Date().toLocaleString("en-IN"))}</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Tracking Ref</th>
+        <th>Sender Name</th>
+        <th>Email &amp; Phone</th>
+        <th>Subject</th>
+        <th>Message</th>
+        <th>Received</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml || '<tr><td colspan="7">No inquiries matching filter.</td></tr>'}</tbody>
+  </table>
+</body>
+</html>`;
+
+    downloadBlob(
+      `CKPCET_Inquiries_Report_${new Date().toISOString().slice(0, 10)}.html`,
+      html
+    );
   };
 
-  const getInitials = (name) => {
-    if (!name) return "CK";
-    const parts = name.trim().split(" ");
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return name.slice(0, 2).toUpperCase();
-  };
+  const categories = [
+    "All",
+    ...Array.from(
+      new Set(inquiries.map((i) => i.subject).filter(Boolean))
+    ),
+  ];
 
   const filteredInquiries = inquiries.filter((item) => {
-    const matchesCat = categoryFilter === "All" || item.subject === categoryFilter;
-    const matchesStatus = statusFilter === "All" || item.status === statusFilter;
-    const q = search.toLowerCase();
+    const matchesCat =
+      categoryFilter === "All" || item.subject === categoryFilter;
+    const matchesStatus =
+      statusFilter === "All" || item.status === statusFilter;
+    const q = search.trim().toLowerCase();
     const matchesSearch =
-      item.name.toLowerCase().includes(q) ||
-      item.email.toLowerCase().includes(q) ||
-      item.message.toLowerCase().includes(q) ||
-      item.subject.toLowerCase().includes(q) ||
-      item.id.toLowerCase().includes(q);
-
+      !q ||
+      (item.name || "").toLowerCase().includes(q) ||
+      (item.email || "").toLowerCase().includes(q) ||
+      (item.message || "").toLowerCase().includes(q) ||
+      (item.subject || "").toLowerCase().includes(q) ||
+      (item.id || "").toLowerCase().includes(q);
     return matchesCat && matchesStatus && matchesSearch;
   });
 
-  return (
-    <div className="admin-inquiries-page">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-        <div>
-          <p className="page-tag">ADMIN PORTAL · CENTRAL RECEPTION DESK</p>
-          <h1>Campus Inquiries & Communications Inbox</h1>
-          <span>Manage, review, and reply to all public enquiries received at official desk <strong>contact@ckpcet.ac.in</strong>.</span>
+  if (loading && inquiries.length === 0) {
+    return (
+      <div className="ainq-page">
+        <div className="ainq-state" role="status">
+          <div className="ainq-spinner" aria-hidden="true" />
+          <p>Loading campus inquiries from database...</p>
         </div>
+      </div>
+    );
+  }
 
-        <div className="d-flex gap-2">
+  if (error && inquiries.length === 0) {
+    return (
+      <div className="ainq-page">
+        <div className="ainq-state ainq-state--error" role="alert">
+          <AlertCircle size={32} />
+          <h2>Unable to load inquiries</h2>
+          <p>{error}</p>
           <button
             type="button"
-            className="btn btn-outline-secondary rounded-pill px-3 fw-bold d-flex align-items-center gap-2"
+            className="ainq-btn ainq-btn--primary"
             onClick={fetchInquiries}
           >
-            <RefreshCw size={15} /> Refresh Feed
+            <RefreshCw size={15} />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="ainq-page">
+      <header className="ainq-header">
+        <div>
+          <p className="ainq-kicker">Admin Portal · Central Reception Desk</p>
+          <h1>Campus Inquiries Inbox</h1>
+          <p className="ainq-subtitle">
+            Review and respond to messages received via the public contact desk (contact@ckpcet.ac.in).
+          </p>
+        </div>
+
+        <div className="ainq-header-actions">
+          <button
+            type="button"
+            className="ainq-btn ainq-btn--outline"
+            onClick={fetchInquiries}
+            disabled={loading}
+          >
+            <RefreshCw size={15} />
+            Refresh
           </button>
 
           <button
             type="button"
-            className="btn btn-outline-success rounded-pill px-3 fw-bold d-flex align-items-center gap-2"
-            onClick={handleExportInquiries}
+            className="ainq-btn ainq-btn--primary"
+            onClick={handleDownloadReport}
+            disabled={filteredInquiries.length === 0}
           >
-            <Download size={15} /> Export Register PDF
+            <Download size={15} />
+            Download Report
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* METRIC TILES */}
-      <div className="row g-3 mb-4">
-        <div className="col-md-3 col-6">
-          <div className="p-3 bg-white rounded-4 border shadow-sm text-center">
-            <h3 className="m-0 fw-bold text-navy">{inquiries.length}</h3>
-            <small className="text-muted fw-semibold">Total Inquiries Received</small>
-          </div>
+      {statusBanner.text && (
+        <div
+          className={`ainq-banner ${
+            statusBanner.type === "error" ? "ainq-banner--error" : "ainq-banner--success"
+          }`}
+          role={statusBanner.type === "error" ? "alert" : "status"}
+        >
+          {statusBanner.type === "error" ? (
+            <AlertCircle size={17} />
+          ) : (
+            <CheckCircle2 size={17} />
+          )}
+          <span>{statusBanner.text}</span>
+          <button
+            type="button"
+            className="ainq-banner-close"
+            onClick={() => setStatusBanner({ type: "", text: "" })}
+            aria-label="Dismiss message"
+          >
+            <X size={15} />
+          </button>
         </div>
-        <div className="col-md-3 col-6">
-          <div className="p-3 bg-white rounded-4 border shadow-sm text-center">
-            <h3 className="m-0 fw-bold text-danger">
-              {inquiries.filter((i) => i.status === "Unread").length}
-            </h3>
-            <small className="text-muted fw-semibold">Pending / Unread</small>
-          </div>
-        </div>
-        <div className="col-md-3 col-6">
-          <div className="p-3 bg-white rounded-4 border shadow-sm text-center">
-            <h3 className="m-0 fw-bold text-success">
-              {inquiries.filter((i) => i.status === "Responded").length}
-            </h3>
-            <small className="text-muted fw-semibold">Responded & Resolved</small>
-          </div>
-        </div>
-        <div className="col-md-3 col-6">
-          <div className="p-3 bg-white rounded-4 border shadow-sm text-center">
-            <h3 className="m-0 fw-bold text-primary" style={{ fontSize: "1.15rem", wordBreak: "break-all" }}>
-              contact@ckpcet.ac.in
-            </h3>
-            <small className="text-muted fw-semibold">Official College Inbound Desk</small>
-          </div>
-        </div>
-      </div>
+      )}
 
-      {/* SEARCH AND FILTER BAR */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mb-4 bg-white p-3 rounded-4 shadow-sm border">
-        <div className="d-flex align-items-center bg-light px-3 py-2 rounded-pill border flex-grow-1" style={{ maxWidth: 450 }}>
-          <Search size={18} className="text-muted me-2 flex-shrink-0" />
+      {/* STAT CARDS */}
+      <section className="ainq-stats-grid" aria-label="Inquiries summary">
+        <div className="ainq-stat-card">
+          <span className="ainq-stat-label">Total Inquiries</span>
+          <strong className="ainq-stat-value">{inquiries.length}</strong>
+        </div>
+        <div className="ainq-stat-card">
+          <span className="ainq-stat-label">Pending / Unread</span>
+          <strong className="ainq-stat-value ainq-stat-value--red">
+            {inquiries.filter((i) => i.status === "Unread").length}
+          </strong>
+        </div>
+        <div className="ainq-stat-card">
+          <span className="ainq-stat-label">Responded</span>
+          <strong className="ainq-stat-value ainq-stat-value--green">
+            {inquiries.filter((i) => i.status === "Responded").length}
+          </strong>
+        </div>
+        <div className="ainq-stat-card">
+          <span className="ainq-stat-label">Official Inbound Desk</span>
+          <strong className="ainq-stat-email">contact@ckpcet.ac.in</strong>
+        </div>
+      </section>
+
+      {/* FILTER BAR */}
+      <div className="ainq-toolbar">
+        <div className="ainq-search-box">
+          <Search size={17} aria-hidden="true" />
           <input
             type="text"
-            className="border-0 bg-transparent w-100"
-            style={{ outline: "none", fontSize: "0.9rem" }}
-            placeholder="Search inquiries by sender, email, ref code, or message text..."
+            placeholder="Search by sender, email, tracking ref, or message..."
+            aria-label="Search inquiries"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
 
-        <div className="d-flex align-items-center gap-2 flex-wrap">
+        <div className="ainq-filters">
           <select
-            className="form-select form-select-sm"
-            style={{ width: "auto" }}
+            aria-label="Filter by category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
-            <option value="All">All Categories</option>
-            <option value="Admissions & ACPC">Admissions & ACPC</option>
-            <option value="Academics & GTU">Academics & GTU</option>
-            <option value="Training & Placements">Training & Placements</option>
-            <option value="Campus Facilities & Hostels">Campus Facilities</option>
-            <option value="General Enquiry">General Enquiry</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat === "All" ? "All Categories" : cat}
+              </option>
+            ))}
           </select>
 
           <select
-            className="form-select form-select-sm"
-            style={{ width: "auto" }}
+            aria-label="Filter by status"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
           >
@@ -261,247 +451,206 @@ function AdminInquiries() {
         </div>
       </div>
 
-      {/* SPLIT-VIEW INBOX */}
-      <div className="row g-4">
-        {/* LEFT COLUMN: INQUIRIES STREAM */}
-        <div className="col-lg-5">
-          <div className="bg-white rounded-4 border shadow-sm p-3">
-            <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-              <span className="fw-bold text-navy">
-                <Inbox size={18} className="me-1 d-inline text-primary" />
-                Inbound Stream ({filteredInquiries.length})
-              </span>
-              <span className="badge bg-light text-dark border small">
-                Desk: contact@ckpcet.ac.in
+      {/* INBOX SPLIT VIEW */}
+      {inquiries.length === 0 ? (
+        <div className="ainq-state">
+          <Inbox size={36} className="ainq-muted-icon" />
+          <h2>No inquiries received yet</h2>
+          <p>
+            Messages submitted via the public Contact Us page will appear here for administrative review.
+          </p>
+        </div>
+      ) : (
+        <div className="ainq-split-grid">
+          {/* LEFT STREAM */}
+          <section className="ainq-stream-card" aria-label="Inbound inquiry list">
+            <div className="ainq-stream-head">
+              <span>
+                <Inbox size={17} aria-hidden="true" /> Inbound Stream (
+                {filteredInquiries.length})
               </span>
             </div>
 
-            {loading ? (
-              <div className="text-center py-5 text-muted">
-                <div className="spinner-border spinner-border-sm text-primary me-2" role="status" />
-                Loading inquiries from database...
-              </div>
-            ) : filteredInquiries.length === 0 ? (
-              <div className="text-center py-5 text-muted">
-                <Mail size={32} className="text-secondary mb-2 opacity-50" />
-                <p className="m-0 small">No inquiries found matching your filters.</p>
+            {filteredInquiries.length === 0 ? (
+              <div className="ainq-empty-stream">
+                No inquiries match your current search or filter.
               </div>
             ) : (
-              <div className="d-flex flex-column gap-2" style={{ maxHeight: "680px", overflowY: "auto" }}>
+              <div className="ainq-stream-list">
                 {filteredInquiries.map((inq) => {
                   const isSelected = selectedInquiry?.id === inq.id;
                   const isUnread = inq.status === "Unread";
-
                   return (
-                    <div
+                    <button
+                      type="button"
                       key={inq.id}
-                      className={`p-3 rounded-4 border transition-all cursor-pointer ${
-                        isSelected
-                          ? "border-primary bg-primary-subtle shadow-sm"
-                          : isUnread
-                          ? "bg-light border-start border-4 border-danger"
-                          : "bg-white"
-                      }`}
-                      style={{ cursor: "pointer" }}
+                      className={`ainq-item-card ${
+                        isSelected ? "ainq-item--selected" : ""
+                      } ${isUnread ? "ainq-item--unread" : ""}`}
                       onClick={() => setSelectedInquiry(inq)}
                     >
-                      <div className="d-flex justify-content-between align-items-start mb-2">
-                        <div className="d-flex align-items-center gap-2">
-                          <div
-                            className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold small flex-shrink-0"
-                            style={{
-                              width: 34,
-                              height: 34,
-                              background: isUnread ? "#dc2626" : "#0b3c7a",
-                              fontSize: "0.78rem",
-                            }}
+                      <div className="ainq-item-top">
+                        <div className="ainq-sender-meta">
+                          <span
+                            className={`ainq-avatar ${
+                              isUnread ? "ainq-avatar--red" : "ainq-avatar--blue"
+                            }`}
                           >
                             {getInitials(inq.name)}
-                          </div>
+                          </span>
                           <div>
-                            <strong className="text-navy d-block" style={{ fontSize: "0.92rem", lineHeight: 1.2 }}>
-                              {inq.name}
-                            </strong>
-                            <span className="text-muted" style={{ fontSize: "0.76rem" }}>
-                              {inq.email}
-                            </span>
+                            <strong className="ainq-sender-name">{inq.name}</strong>
+                            <span className="ainq-sender-email">{inq.email}</span>
                           </div>
                         </div>
 
                         <span
-                          className={`badge ${
-                            isUnread ? "bg-danger" : "bg-success-subtle text-success border border-success"
-                          } small`}
+                          className={`ainq-status-pill ${
+                            isUnread ? "ainq-pill--unread" : "ainq-pill--responded"
+                          }`}
                         >
                           {inq.status}
                         </span>
                       </div>
 
-                      <div className="mb-2">
-                        <span className="badge bg-light text-primary border small me-1">
-                          {inq.subject}
-                        </span>
-                      </div>
+                      <div className="ainq-item-subject">{inq.subject}</div>
+                      <p className="ainq-item-snippet">{inq.message}</p>
 
-                      <p className="text-secondary small m-0 text-truncate" style={{ maxWidth: "100%" }}>
-                        "{inq.message}"
-                      </p>
-
-                      <div className="d-flex justify-content-between align-items-center small text-muted mt-2 pt-2 border-top">
+                      <div className="ainq-item-foot">
                         <code>{inq.id}</code>
                         <span>
-                          <Clock size={12} className="me-1 d-inline" />
-                          {new Date(inq.receivedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          <Clock size={12} aria-hidden="true" />
+                          {new Date(inq.receivedAt).toLocaleDateString("en-IN")}
                         </span>
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
             )}
-          </div>
-        </div>
+          </section>
 
-        {/* RIGHT COLUMN: READING PANE & ACTION DOSSIER */}
-        <div className="col-lg-7">
-          {selectedInquiry ? (
-            <div className="bg-white rounded-4 border shadow-sm p-4 sticky-top" style={{ top: 20 }}>
-              {/* HEADER */}
-              <div className="d-flex justify-content-between align-items-start mb-3 pb-3 border-bottom">
-                <div>
-                  <div className="d-flex align-items-center gap-2 mb-1">
-                    <span className="badge bg-primary px-3 py-1">
-                      {selectedInquiry.subject}
-                    </span>
-                    <span
-                      className={`badge ${
-                        selectedInquiry.status === "Unread"
-                          ? "bg-danger"
-                          : "bg-success"
-                      }`}
-                    >
-                      {selectedInquiry.status}
-                    </span>
-                  </div>
-                  <h3 className="m-0 fw-bold text-navy" style={{ fontSize: "1.35rem" }}>
-                    Inquiry Ref: <code>{selectedInquiry.id}</code>
-                  </h3>
-                </div>
-
-                <div className="text-end small text-muted">
-                  <div><strong>Dest:</strong> contact@ckpcet.ac.in</div>
-                  <div>GTU Code: 009</div>
-                </div>
-              </div>
-
-              {/* SENDER DETAILS */}
-              <div className="p-3 bg-light rounded-4 border mb-4">
-                <div className="d-flex align-items-center gap-3 mb-3">
-                  <div
-                    className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
-                    style={{
-                      width: 46,
-                      height: 46,
-                      background: "#0b3c7a",
-                      fontSize: "1rem",
-                    }}
-                  >
-                    {getInitials(selectedInquiry.name)}
-                  </div>
+          {/* RIGHT DETAIL PANE */}
+          <section className="ainq-detail-card" aria-label="Selected inquiry details">
+            {selectedInquiry ? (
+              <>
+                <div className="ainq-detail-head">
                   <div>
-                    <h5 className="m-0 fw-bold text-navy">{selectedInquiry.name}</h5>
-                    <div className="text-muted small">Inbound Public Website Contact</div>
+                    <div className="ainq-detail-badges">
+                      <span className="ainq-cat-badge">
+                        {selectedInquiry.subject}
+                      </span>
+                      <span
+                        className={`ainq-status-pill ${
+                          selectedInquiry.status === "Unread"
+                            ? "ainq-pill--unread"
+                            : "ainq-pill--responded"
+                        }`}
+                      >
+                        {selectedInquiry.status}
+                      </span>
+                    </div>
+                    <h2>
+                      Ref: <code>{selectedInquiry.id}</code>
+                    </h2>
+                  </div>
+
+                  <span className="ainq-desk-ref">GTU Code: 009</span>
+                </div>
+
+                <div className="ainq-sender-box">
+                  <div className="ainq-sender-head">
+                    <span className="ainq-avatar ainq-avatar--lg ainq-avatar--blue">
+                      {getInitials(selectedInquiry.name)}
+                    </span>
+                    <div>
+                      <h3>{selectedInquiry.name}</h3>
+                      <p>Public Contact Desk Submission</p>
+                    </div>
+                  </div>
+
+                  <div className="ainq-contact-grid">
+                    <div>
+                      <Mail size={14} aria-hidden="true" />
+                      <strong>Email:</strong>{" "}
+                      <a href={`mailto:${selectedInquiry.email}`}>
+                        {selectedInquiry.email}
+                      </a>
+                    </div>
+                    <div>
+                      <Phone size={14} aria-hidden="true" />
+                      <strong>Phone:</strong>{" "}
+                      <span>{selectedInquiry.phone || "Not provided"}</span>
+                    </div>
+                    <div>
+                      <Clock size={14} aria-hidden="true" />
+                      <strong>Received:</strong>{" "}
+                      <span>
+                        {new Date(selectedInquiry.receivedAt).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div>
+                      <Building2 size={14} aria-hidden="true" />
+                      <strong>Desk:</strong> <span>CKPCET Administration</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="row g-2 small">
-                  <div className="col-md-6">
-                    <Mail size={14} className="me-1 text-primary" />
-                    <strong>Email Address:</strong>{" "}
-                    <a href={`mailto:${selectedInquiry.email}`} className="text-navy fw-semibold">
-                      {selectedInquiry.email}
-                    </a>
-                  </div>
-
-                  <div className="col-md-6">
-                    <Phone size={14} className="me-1 text-primary" />
-                    <strong>Mobile Number:</strong>{" "}
-                    <a href={`tel:${selectedInquiry.phone}`} className="text-navy fw-semibold">
-                      {selectedInquiry.phone}
-                    </a>
-                  </div>
-
-                  <div className="col-md-6">
-                    <Clock size={14} className="me-1 text-primary" />
-                    <strong>Received Timestamp:</strong>{" "}
-                    <span>{new Date(selectedInquiry.receivedAt).toLocaleString("en-IN")}</span>
-                  </div>
-
-                  <div className="col-md-6">
-                    <Building2 size={14} className="me-1 text-primary" />
-                    <strong>Routed To:</strong> <span>CKPCET Admissions & Desk</span>
+                <div className="ainq-message-section">
+                  <label>Message Body</label>
+                  <div className="ainq-message-body">
+                    {selectedInquiry.message}
                   </div>
                 </div>
-              </div>
 
-              {/* MESSAGE CARD */}
-              <div className="mb-4">
-                <label className="fw-bold small text-muted text-uppercase mb-2 d-flex align-items-center gap-1">
-                  <Sparkles size={14} className="text-warning" /> Message Inquiry Body:
-                </label>
-                <div className="p-4 bg-white rounded-4 border-start border-4 border-primary bg-light shadow-sm">
-                  <p className="m-0 text-dark leading-relaxed fs-6" style={{ whiteSpace: "pre-wrap" }}>
-                    "{selectedInquiry.message}"
-                  </p>
-                </div>
-              </div>
+                <div className="ainq-detail-actions">
+                  <div className="ainq-detail-left-btns">
+                    <button
+                      type="button"
+                      className="ainq-btn ainq-btn--outline"
+                      disabled={mutatingId === selectedInquiry.id}
+                      onClick={() => handleToggleStatus(selectedInquiry)}
+                    >
+                      <CheckCircle2 size={15} />
+                      {selectedInquiry.status === "Unread"
+                        ? "Mark as Responded"
+                        : "Mark as Pending"}
+                    </button>
 
-              {/* ACTION TOOLBAR */}
-              <div className="d-flex justify-content-between align-items-center pt-3 border-top gap-2 flex-wrap">
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className={`btn btn-sm ${
-                      selectedInquiry.status === "Unread"
-                        ? "btn-outline-success"
-                        : "btn-outline-secondary"
-                    } rounded-pill px-3 fw-bold`}
-                    onClick={() => handleToggleStatus(selectedInquiry.id)}
+                    <button
+                      type="button"
+                      className="ainq-btn ainq-btn--danger"
+                      disabled={mutatingId === selectedInquiry.id}
+                      onClick={() => handleDelete(selectedInquiry)}
+                    >
+                      <Trash2 size={15} />
+                      Delete
+                    </button>
+                  </div>
+
+                  <a
+                    href={`mailto:${selectedInquiry.email}?subject=${encodeURIComponent(
+                      `Re: ${selectedInquiry.subject} [Ref: ${selectedInquiry.id}]`
+                    )}&body=${encodeURIComponent(
+                      `Dear ${selectedInquiry.name},\n\nThank you for contacting C.K. Pithawala College of Engineering & Technology (GTU Code 009).\n\nIn reference to your inquiry (${selectedInquiry.id}):\n\n`
+                    )}`}
+                    className="ainq-btn ainq-btn--primary"
                   >
-                    <CheckCircle2 size={14} className="me-1 d-inline" />
-                    {selectedInquiry.status === "Unread" ? "Mark as Responded" : "Mark as Pending"}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-danger rounded-pill px-3 fw-bold"
-                    onClick={() => handleDelete(selectedInquiry.id, selectedInquiry.name)}
-                  >
-                    <Trash2 size={14} className="me-1 d-inline" /> Delete Record
-                  </button>
+                    <Send size={15} />
+                    Reply by Email
+                  </a>
                 </div>
-
-                <a
-                  href={`mailto:${selectedInquiry.email}?subject=Re: ${encodeURIComponent(
-                    selectedInquiry.subject
-                  )} [CKPCET Ref: ${selectedInquiry.id}]&body=Dear ${encodeURIComponent(
-                    selectedInquiry.name
-                  )},%0D%0A%0D%0AThank you for contacting C.K. Pithawala College of Engineering & Technology (GTU Code 009).%0D%0A%0D%0AIn reference to your inquiry (${selectedInquiry.id}):%0D%0A%0D%0A`}
-                  className="btn btn-primary rounded-pill px-4 fw-bold d-inline-flex align-items-center gap-2 shadow-sm"
-                >
-                  <Send size={15} /> Reply via contact@ckpcet.ac.in
-                </a>
+              </>
+            ) : (
+              <div className="ainq-empty-detail">
+                <Mail size={38} className="ainq-muted-icon" />
+                <h3>Select an inquiry to read</h3>
+                <p>Choose a message from the inbound stream to inspect or respond.</p>
               </div>
-            </div>
-          ) : (
-            <div className="bg-white rounded-4 border shadow-sm p-5 text-center text-muted">
-              <Mail size={48} className="text-secondary opacity-50 mb-3" />
-              <h4>Select an Inquiry to Read</h4>
-              <p className="small">Click any message in the inbound stream on the left to view the full details and respond.</p>
-            </div>
-          )}
+            )}
+          </section>
         </div>
-      </div>
+      )}
     </div>
   );
 }

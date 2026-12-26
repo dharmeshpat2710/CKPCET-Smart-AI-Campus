@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import "./Assignments.css";
+import { useState, useEffect, useCallback } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ClipboardList,
   CalendarDays,
@@ -7,128 +7,200 @@ import {
   CheckCircle2,
   AlertTriangle,
   Award,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
-import { Link } from "react-router-dom";
-import initialAssignments from "../../data/assignmentsData";
+import { API_BASE_URL } from "../../services/api";
+import "./Assignments.css";
 
 function Assignments() {
-  const [assignmentsList, setAssignmentsList] = useState(initialAssignments);
+  const navigate = useNavigate();
+  const [assignmentsList, setAssignmentsList] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchAssignments = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+
+    if (!token || !storedUser || storedUser.role !== "student") {
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("user");
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/student/assignments`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("user");
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected response from campus server.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load assignments.");
+      }
+
+      setAssignmentsList(Array.isArray(data.assignments) ? data.assignments : []);
+    } catch (err) {
+      setError(err.message || "Unable to connect to campus server.");
+      setAssignmentsList([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
 
   useEffect(() => {
-    let enrollment = "240090116038";
-    try {
-      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-      if (storedUser?.enrollment) enrollment = storedUser.enrollment;
-    } catch (e) {}
-
-    const token = localStorage.getItem("authToken");
-    const headers = { "Content-Type": "application/json" };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-    if (enrollment) headers["x-user-enrollment"] = enrollment;
-
-    fetch(`http://localhost:5000/api/student/assignments?enrollment=${enrollment}`, { headers })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.assignments) && data.assignments.length > 0) {
-          // Merge with fallback data so descriptions/pdfs are always complete
-          const merged = data.assignments.map((item) => {
-            const fallback = initialAssignments.find(
-              (f) => String(f.id) === String(item.id) || String(f.id) === String(item.assignmentId)
-            );
-            return {
-              ...fallback,
-              ...item,
-              id: item.assignmentId || item.id,
-              course: item.course || item.subject || fallback?.course || "Advanced DBMS",
-              courseCode: item.courseCode || fallback?.courseCode || "3150710",
-              title: item.title || fallback?.title,
-              dueDate: item.dueDate || fallback?.dueDate || "10 Aug 2026",
-              marks: item.marks || fallback?.marks || "30",
-              status: item.status || fallback?.status || "Pending",
-            };
-          });
-          setAssignmentsList(merged);
-        }
-      })
-      .catch((err) => console.warn("Using offline assignments fallback:", err))
-      .finally(() => setLoading(false));
-  }, []);
+    fetchAssignments();
+  }, [fetchAssignments]);
 
   return (
-    <div className="assignments-page">
-      <div className="page-header">
-        <h1>Assignments</h1>
-        <p>Track all your semester assignments, problem sets, and submission evaluations in one place.</p>
-      </div>
+    <div className="sasg-page">
+      <header className="sasg-header">
+        <div>
+          <p className="sasg-kicker">COURSEWORK &amp; SUBMISSIONS</p>
+          <h1>Assignments</h1>
+          <p>
+            Track all your semester assignments, deadlines, and faculty
+            evaluations in one place.
+          </p>
+        </div>
+      </header>
 
-      <div className="assignment-grid">
-        {assignmentsList.map((assignment) => (
-          <div className="assignment-card" key={assignment.id}>
-            <div className="assignment-top">
-              <ClipboardList size={28} />
-              <span title={assignment.course}>
-                {assignment.courseCode || assignment.course}
-              </span>
-            </div>
+      {loading ? (
+        <div className="sasg-state" role="status" aria-live="polite">
+          <div className="sasg-spinner" aria-hidden="true" />
+          <h2>Loading assignments</h2>
+          <p>Fetching your coursework and submission records...</p>
+        </div>
+      ) : error ? (
+        <div className="sasg-state sasg-state--error" role="alert">
+          <AlertCircle size={32} className="sasg-state-icon--error" />
+          <h2>Could not load assignments</h2>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="sasg-btn"
+            onClick={fetchAssignments}
+          >
+            <RefreshCw size={16} />
+            Try Again
+          </button>
+        </div>
+      ) : assignmentsList.length === 0 ? (
+        <div className="sasg-state">
+          <ClipboardList size={32} className="sasg-state-icon--muted" />
+          <h2>No assignments found</h2>
+          <p>No assignments have been published for your account yet.</p>
+        </div>
+      ) : (
+        <div className="sasg-grid">
+          {assignmentsList.map((assignment) => {
+            const marksText = String(assignment.marks || assignment.maxMarks || "30");
+            const formattedMarks =
+              marksText.includes("pts") || marksText.includes("Marks")
+                ? marksText
+                : `${marksText} pts`;
 
-            <h2>{assignment.title}</h2>
+            return (
+              <article className="sasg-card" key={assignment.id}>
+                <div className="sasg-top">
+                  <ClipboardList size={28} aria-hidden="true" />
+                  <span className="sasg-badge" title={assignment.course}>
+                    {assignment.courseCode || assignment.course}
+                  </span>
+                </div>
 
-            <div className="assignment-info">
-              <div>
-                <CalendarDays size={18} aria-hidden="true" />
-                <span>
-                  <strong>Deadline:</strong> {assignment.dueDate}
-                </span>
-              </div>
+                <h2>{assignment.title}</h2>
 
-              <div>
-                <Clock3 size={18} aria-hidden="true" />
-                <span>
-                  <strong>Marks:</strong> {assignment.marks} {String(assignment.marks).includes("pts") || String(assignment.marks).includes("Marks") ? "" : "pts"}
-                </span>
-              </div>
-            </div>
+                <div className="sasg-info">
+                  <div>
+                    <CalendarDays size={18} aria-hidden="true" />
+                    <span>
+                      <strong>Deadline:</strong> {assignment.dueDate}
+                    </span>
+                  </div>
 
-            <div className="assignment-status">
-              {assignment.status === "Submitted" && (
-                <span className="submitted">
-                  <CheckCircle2 size={18} />
-                  Submitted
-                </span>
-              )}
+                  <div>
+                    <Clock3 size={18} aria-hidden="true" />
+                    <span>
+                      <strong>Marks:</strong> {formattedMarks}
+                    </span>
+                  </div>
+                </div>
 
-              {assignment.status === "Pending" && (
-                <span className="pending">
-                  <AlertTriangle size={18} />
-                  Pending
-                </span>
-              )}
+                <div className="sasg-status">
+                  {assignment.status === "Submitted" && (
+                    <span className="sasg-pill sasg-pill--submitted">
+                      <CheckCircle2 size={16} />
+                      Submitted
+                    </span>
+                  )}
 
-              {assignment.status === "In Progress" && (
-                <span className="progress">
-                  <Clock3 size={18} />
-                  In Progress
-                </span>
-              )}
+                  {assignment.status === "Pending" && (
+                    <span
+                      className={`sasg-pill ${
+                        assignment.isPastDue
+                          ? "sasg-pill--overdue"
+                          : "sasg-pill--pending"
+                      }`}
+                    >
+                      <AlertTriangle size={16} />
+                      {assignment.isPastDue ? "Deadline Passed" : "Pending"}
+                    </span>
+                  )}
 
-              {(assignment.status === "Evaluated" || assignment.status === "Graded") && (
-                <span className="submitted">
-                  <Award size={18} />
-                  {assignment.submission?.grade ? `Graded: ${assignment.submission.grade}` : "Graded"}
-                </span>
-              )}
-            </div>
+                  {assignment.status === "In Progress" && (
+                    <span className="sasg-pill sasg-pill--progress">
+                      <Clock3 size={16} />
+                      In Progress
+                    </span>
+                  )}
 
-            <Link
-              to={`/student/assignments/${assignment.id}`}
-              className="assignment-btn"
-            >
-              View Assignment
-            </Link>
-          </div>
-        ))}
-      </div>
+                  {(assignment.status === "Evaluated" ||
+                    assignment.status === "Graded") && (
+                    <span className="sasg-pill sasg-pill--submitted">
+                      <Award size={16} />
+                      {assignment.submission?.grade &&
+                      assignment.submission.grade !== "Pending"
+                        ? `Graded: ${assignment.submission.grade}`
+                        : "Graded"}
+                    </span>
+                  )}
+                </div>
+
+                <Link
+                  to={`/student/assignments/${assignment.id}`}
+                  className="sasg-btn"
+                >
+                  View Assignment
+                </Link>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

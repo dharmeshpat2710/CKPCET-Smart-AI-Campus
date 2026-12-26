@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../../services/api";
 import "./Contact.css";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -120,7 +121,7 @@ function Contact() {
     setEmailPreviewUrl(null);
 
     try {
-      const response = await fetch("http://localhost:5000/api/public/contact", {
+      const response = await fetch(`${API_BASE_URL}/public/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -156,7 +157,7 @@ function Contact() {
     setAdmissionSubmitting(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/public/contact", {
+      const response = await fetch(`${API_BASE_URL}/public/contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

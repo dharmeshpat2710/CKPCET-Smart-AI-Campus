@@ -1,362 +1,610 @@
-import { useState, useRef, useEffect } from "react";
-import "./FacultyAI.css";
+import React, { useState, useRef, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Bot,
   Send,
   Sparkles,
   BookOpen,
   FileText,
-  GraduationCap,
   Copy,
   Check,
   RotateCcw,
   Download,
-  Sliders,
   X,
   Award,
   AlertCircle,
-  HelpCircle,
+  RefreshCw,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadBlob } from "../../utils/downloadHelper";
-import { GTU_SUBJECT_LIST, buildClientGtuPaper } from "../../utils/gtuPaperClient";
+import "./FacultyAI.css";
 
-function getLocalFacultyAiFallback(queryText, facultyName = "Prof. Suhani Chauhan") {
-  const q = queryText.toLowerCase();
+const MAX_MESSAGE_LENGTH = 1000;
+const MAX_HISTORY_MESSAGES = 10;
 
-  if (q.includes("question paper") || q.includes("exam") || q.includes("paper")) {
-    let m = "30 Marks";
-    if (q.includes("70") || q.includes("end-sem") || q.includes("final") || q.includes("university")) {
-      m = "70 Marks";
-    } else if (q.includes("20") || q.includes("quiz") || q.includes("internal") || q.includes("cie")) {
-      m = "20 Marks";
+const EXAM_SCHEMES = [
+  "70 Marks (GTU End-Sem - 2 hr 30 min)",
+  "30 Marks (Mid-Semester - 1 hr 15 min)",
+  "20 Marks (Continuous Internal Test - 45 min)",
+];
+
+const BLOOM_LEVELS = [
+  "Balanced (Understand, Analyze, Apply)",
+  "Higher Order Thinking (Evaluate, Create)",
+  "Foundational (Remember, Understand)",
+];
+
+function clearSessionAndRedirect(navigate) {
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("user");
+  localStorage.removeItem("facultyProfile");
+  localStorage.removeItem("studentProfile");
+  localStorage.removeItem("userProfile");
+  navigate("/login", { replace: true });
+}
+
+function renderInlineBold(text, keyPrefix) {
+  const str = String(text ?? "");
+  const parts = str.split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return <strong key={`${keyPrefix}-b-${idx}`}>{part.slice(2, -2)}</strong>;
+    }
+    return <span key={`${keyPrefix}-t-${idx}`}>{part}</span>;
+  });
+}
+
+function renderFormattedReply(text) {
+  const lines = String(text ?? "").split(/\r?\n/);
+  const blocks = [];
+  let listType = null;
+  let listItems = [];
+
+  const flushList = (keySeed) => {
+    if (listItems.length === 0) return;
+    if (listType === "ol") {
+      blocks.push(
+        <ol key={`ol-${keySeed}`} className="fai-list fai-list--ordered">
+          {listItems.map((item, idx) => (
+            <li key={`oli-${keySeed}-${idx}`}>
+              {renderInlineBold(item, `oli-${keySeed}-${idx}`)}
+            </li>
+          ))}
+        </ol>
+      );
+    } else {
+      blocks.push(
+        <ul key={`ul-${keySeed}`} className="fai-list">
+          {listItems.map((item, idx) => (
+            <li key={`uli-${keySeed}-${idx}`}>
+              {renderInlineBold(item, `uli-${keySeed}-${idx}`)}
+            </li>
+          ))}
+        </ul>
+      );
+    }
+    listType = null;
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, idx) => {
+    const line = rawLine.trim();
+    if (!line) {
+      flushList(idx);
+      blocks.push(<div key={`sp-${idx}`} className="fai-line-spacer" />);
+      return;
     }
 
-    const paper = buildClientGtuPaper({
-      subject: q,
-      marks: m,
-      facultyName,
-      department: "Information Technology"
-    });
+    const bulletMatch = line.match(/^(?:[-*•])\s+(.*)$/);
+    if (bulletMatch) {
+      if (listType && listType !== "ul") flushList(idx);
+      listType = "ul";
+      listItems.push(bulletMatch[1]);
+      return;
+    }
 
-    return `${paper.markdown}\n\n*(💡 Generated dynamically for ${paper.displaySubject} · ${paper.totalMarks} Marks. Export official printable HTML via **GTU Paper Builder**!)*`;
-  }
+    const orderedMatch = line.match(/^\d+[.)]\s+(.*)$/);
+    if (orderedMatch) {
+      if (listType && listType !== "ol") flushList(idx);
+      listType = "ol";
+      listItems.push(orderedMatch[1]);
+      return;
+    }
 
-  if (q.includes("lesson plan") || q.includes("syllabus")) {
-    return `📚 **14-Week GTU Academic Lesson Plan (WAD - 3150711)**\n**Program**: B.E. Information Technology · Semester 5\n**Instructor**: ${facultyName}\n\n• **Weeks 1–3 (Module 1 — Modern Frontend Fundamentals)**:\n  - ES6+ syntax, Promises, Async/Await.\n  - React 19 Architecture: Virtual DOM, JSX, Component Lifecycle.\n  - *Lab*: Building responsive Single Page Applications.\n\n• **Weeks 4–6 (Module 2 — State & Hooks Architecture)**:\n  - useState, useEffect, useRef, useMemo, custom hooks.\n  - Component composition & Tailwind/Bootstrap styling.\n  - *Lab*: State management & API consumption.\n\n• **Weeks 7–8 (Mid-Semester Exams & Project Milestones)**:\n  - Internal assessment evaluations & Code Review 1.\n\n• **Weeks 9–11 (Module 3 — Backend API & Database Connectivity)**:\n  - Node.js runtime, Express routing, REST APIs, MongoDB Mongoose models.\n  - *Lab*: Full-stack CRUD with JWT Authentication.\n\n• **Weeks 12–14 (Module 4 — Security, Cloud Deployment & GTU Final Prep)**:\n  - Role-based access control, Docker containerization.\n  - GTU Remedial & Final Question Paper Solving sessions.`;
-  }
+    flushList(idx);
+    blocks.push(
+      <p key={`p-${idx}`}>{renderInlineBold(line, `p-${idx}`)}</p>
+    );
+  });
 
-  if (q.includes("co-po") || q.includes("bloom") || q.includes("rubric") || q.includes("nba")) {
-    return `🎯 **NBA Outcome-Based Education (OBE) CO-PO Mapping & Rubrics**\n**Course**: Computer Networks & Web Tech · Information Technology\n\n**Course Outcomes (COs)**:\n• **CO1**: Understand principles of network layers, protocols & TCP/IP handshake. (PO1, PO2 — Weight: 3)\n• **CO2**: Analyze routing algorithms and subnet IP addressing. (PO2, PO3 — Weight: 3)\n• **CO3**: Design responsive full-stack web applications using modern JavaScript & React. (PO3, PO5 — Weight: 3)\n• **CO4**: Implement secure backend APIs with JWT 2FA authentication. (PO3, PO4, PO5 — Weight: 3)\n• **CO5**: Evaluate cloud hosting, load balancing & cybersecurity compliance. (PO5, PO12 — Weight: 2)\n\n**Continuous Evaluation Rubrics (30 Marks)**:\n- Practical Coding & Queries: 12 Marks\n- Problem Solving & Documentation: 8 Marks\n- Viva Voce & Conceptual Defense: 10 Marks`;
-  }
-
-  return `🤖 **CKPCET Faculty Teaching AI Copilot**\n\nWelcome ${facultyName}! I can assist you with:\n• 📝 **Automated GTU Question Paper Generation** with Bloom's Taxonomy.\n• 📚 **14-Week Outcome-Based Lesson Plans** with CO-PO mappings.\n• 🎯 **NBA CO-PO Attainment Matrices & Evaluation Rubrics**.\n• ⚠️ **Attendance Warning Circulars & Remedial Tutorial Schedules**.`;
+  flushList("end");
+  return blocks;
 }
 
 function FacultyAI() {
-  let facultyName = "Prof. Suhani Chauhan";
-  let storedUser = null;
-  try {
-    storedUser = JSON.parse(localStorage.getItem("user") || "null");
-    if (storedUser?.name) {
-      facultyName = storedUser.name === "Dr. Suhani Chauhan" ? "Prof. Suhani Chauhan" : storedUser.name;
-    }
-  } catch (e) {}
+  const navigate = useNavigate();
 
-  const [messages, setMessages] = useState([
-    {
-      sender: "ai",
-      text: `👋 Welcome ${facultyName}! I'm your CKPCET AI Teaching Assistant. How can I assist you with GTU question papers, 14-week lesson plans, NBA CO-PO mapping, or attendance warning circulars today?`,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    },
-  ]);
+  const [facultyName, setFacultyName] = useState("Faculty Member");
+  const [assignedCourses, setAssignedCourses] = useState([]);
+  const [initLoading, setInitLoading] = useState(true);
+  const [initError, setInitError] = useState("");
 
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [isTyping, setIsTyping] = useState(false);
+  const [chatError, setChatError] = useState("");
+  const [lastFailedRequest, setLastFailedRequest] = useState(null);
   const [copiedIndex, setCopiedIndex] = useState(null);
-  const [showQuestionPaperBuilder, setShowQuestionPaperBuilder] = useState(false);
 
-  // Question paper builder form
-  const [qpSubject, setQpSubject] = useState(GTU_SUBJECT_LIST[0].name);
-  const [qpMarks, setQpMarks] = useState("70 Marks (GTU End-Sem - 2 hr 30 min)");
-  const [qpBloom, setQpBloom] = useState("Balanced (Understand, Analyze, Apply)");
-  const [qpTopics, setQpTopics] = useState(GTU_SUBJECT_LIST[0].defaultTopics);
+  // Question Paper Builder Modal State
+  const [showPaperModal, setShowPaperModal] = useState(false);
+  const [qpSubjectOption, setQpSubjectOption] = useState("");
+  const [qpCustomSubject, setQpCustomSubject] = useState("");
+  const [qpMarks, setQpMarks] = useState(EXAM_SCHEMES[0]);
+  const [qpBloom, setQpBloom] = useState(BLOOM_LEVELS[0]);
+  const [qpTopics, setQpTopics] = useState("");
   const [isGeneratingPaper, setIsGeneratingPaper] = useState(false);
+  const [paperError, setPaperError] = useState("");
+  const [lastPaperDownloadMode, setLastPaperDownloadMode] = useState(true);
 
   const messagesEndRef = useRef(null);
 
+  const initAssistant = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+    const role = storedUser?.role || localStorage.getItem("userRole");
+    if (!token || (role && role !== "faculty")) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setInitLoading(true);
+    setInitError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/faculty/options`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to initialize Faculty AI.");
+      }
+
+      const resolvedName = data.faculty?.name || "Faculty Member";
+      const courses = Array.isArray(data.courses) ? data.courses : [];
+      setFacultyName(resolvedName);
+      setAssignedCourses(courses);
+
+      if (courses.length > 0) {
+        setQpSubjectOption(`${courses[0].name} (${courses[0].code})`);
+      } else {
+        setQpSubjectOption("__custom__");
+      }
+
+      setMessages([
+        {
+          sender: "ai",
+          isGreeting: true,
+          text: `Welcome ${resolvedName}! Ask me in English, Hindi, or Gujarati to draft GTU question papers, 14-week lesson plans, NBA CO-PO matrices, or attendance warning notices based on your assigned courses.`,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+    } catch (err) {
+      setInitError(err.message || "Unable to connect to campus AI service.");
+    } finally {
+      setInitLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    initAssistant();
+  }, [initAssistant]);
+
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, isTyping]);
+  }, [messages, isTyping, chatError]);
 
-  const handleSend = async (textToSend = null) => {
-    const query = typeof textToSend === "string" ? textToSend : input;
-    if (!query.trim()) return;
-
-    const userMsg = {
-      sender: "user",
-      text: query,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape" && showPaperModal && !isGeneratingPaper) {
+        setShowPaperModal(false);
+      }
     };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showPaperModal, isGeneratingPaper]);
 
-    setMessages((prev) => [...prev, userMsg]);
-    if (!textToSend) setInput("");
+  const buildRecentHistory = (sourceMessages) =>
+    sourceMessages
+      .filter((m) => !m.isGreeting && m.text && m.text.trim())
+      .slice(-MAX_HISTORY_MESSAGES)
+      .map((m) => ({
+        role: m.sender === "ai" ? "model" : "user",
+        text: m.text,
+      }));
+
+  const handleSend = async (
+    textToSend = null,
+    { appendUser = true, overrideHistory = null } = {}
+  ) => {
+    const query = String(
+      typeof textToSend === "string" ? textToSend : input
+    ).trim();
+    if (!query || isTyping) return;
+
+    if (query.length > MAX_MESSAGE_LENGTH) {
+      setChatError(
+        `Message is too long (${query.length}/${MAX_MESSAGE_LENGTH} characters).`
+      );
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    const historyToSend = overrideHistory || buildRecentHistory(messages);
+
+    if (appendUser) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "user",
+          text: query,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+      if (typeof textToSend !== "string") setInput("");
+    }
+
+    setChatError("");
+    setLastFailedRequest(null);
     setIsTyping(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/ai/chat", {
+      const response = await fetch(`${API_BASE_URL}/ai/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          role: "faculty",
           message: query,
-          context: {
-            name: facultyName,
-            facultyId: storedUser?.facultyId || "CKP2022",
-            department: "Information Technology",
-          },
+          history: historyToSend,
         }),
       });
 
-      const data = await response.json();
-
-      if (data.success && data.reply) {
-        setMessages((prev) => [
-          ...prev,
-          {
-            sender: "ai",
-            text: data.reply,
-            timestamp: data.timestamp || new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          },
-        ]);
-      } else {
-        const fallback = getLocalFacultyAiFallback(query, facultyName);
-        setMessages((prev) => [
-          ...prev,
-          {
-            sender: "ai",
-            text: fallback,
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          },
-        ]);
+      if (response.status === 401 || response.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
-    } catch {
-      const fallback = getLocalFacultyAiFallback(query, facultyName);
+
+      const data = await response.json();
+      if (!response.ok || !data?.success || !data?.reply) {
+        throw new Error(data?.message || "Failed to generate AI response.");
+      }
+
       setMessages((prev) => [
         ...prev,
         {
           sender: "ai",
-          text: fallback,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          text: data.reply,
+          timestamp:
+            data.timestamp ||
+            new Date().toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
         },
       ]);
+    } catch (err) {
+      setLastFailedRequest({ query, history: historyToSend });
+      setChatError(err.message || "Unable to connect to Gemini AI service.");
     } finally {
       setIsTyping(false);
     }
   };
 
-  const handleCopy = (text, index) => {
-    navigator.clipboard.writeText(text);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 2000);
-  };
-
-  const handleSubjectChange = (newSubject) => {
-    setQpSubject(newSubject);
-    const found = GTU_SUBJECT_LIST.find((s) => s.name === newSubject);
-    if (found) {
-      setQpTopics(found.defaultTopics);
+  const handleCopy = async (text, index) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 2000);
+    } catch {
+      // Clipboard write unavailable
     }
   };
 
+  const openPaperModal = () => {
+    setPaperError("");
+    if (!qpSubjectOption && assignedCourses.length > 0) {
+      setQpSubjectOption(`${assignedCourses[0].name} (${assignedCourses[0].code})`);
+    }
+    setShowPaperModal(true);
+  };
+
+  const resolvedPaperSubject =
+    qpSubjectOption === "__custom__" ? qpCustomSubject.trim() : qpSubjectOption.trim();
+
   const handleGeneratePaper = async (shouldDownload = true) => {
+    if (isGeneratingPaper) return;
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    if (!resolvedPaperSubject) {
+      setPaperError("Please select an assigned course or enter a subject name.");
+      return;
+    }
+
+    if (!qpTopics.trim()) {
+      setPaperError("Please enter syllabus topics or modules to cover.");
+      return;
+    }
+
+    setLastPaperDownloadMode(shouldDownload);
+    setPaperError("");
     setIsGeneratingPaper(true);
-    let paperData = null;
 
     try {
-      const response = await fetch("http://localhost:5000/api/ai/generate-question-paper", {
+      const response = await fetch(`${API_BASE_URL}/ai/generate-question-paper`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          subject: qpSubject,
+          subject: resolvedPaperSubject,
           marks: qpMarks,
           bloomLevel: qpBloom,
-          topics: qpTopics,
-          facultyName,
-          department: "Information Technology",
+          topics: qpTopics.trim(),
         }),
       });
 
-      const data = await response.json();
-      if (data.success && data.questionPaper) {
-        paperData = {
-          questionPaper: data.questionPaper,
-          html: data.html,
-          markdown: data.markdown,
-        };
+      if (response.status === 401 || response.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
-    } catch (e) {
-      console.warn("Backend paper API unavailable, using client generator:", e);
+
+      const data = await response.json();
+      if (!response.ok || !data?.success || !data?.questionPaper) {
+        throw new Error(
+          data?.message || "Failed to generate GTU question paper draft."
+        );
+      }
+
+      if (shouldDownload && data.html) {
+        const safeName = resolvedPaperSubject
+          .slice(0, 20)
+          .replace(/[^a-zA-Z0-9]/g, "_");
+        downloadBlob(
+          `GTU_AI_Draft_${safeName}_${data.questionPaper.totalMarks}M.html`,
+          data.html
+        );
+      }
+
+      setShowPaperModal(false);
+      setPaperError("");
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "user",
+          text: `Generate Question Paper Draft: ${resolvedPaperSubject} (${qpMarks})\nSyllabus Topics: ${qpTopics.trim()}`,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+        {
+          sender: "ai",
+          text: data.markdown || data.questionPaper.markdownText,
+          draftBadge: data.draftNotice || "AI Draft - Faculty Review Required",
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+        },
+      ]);
+    } catch (err) {
+      setPaperError(
+        err.message || "Unable to reach the Gemini question paper service."
+      );
     } finally {
       setIsGeneratingPaper(false);
     }
-
-    if (!paperData) {
-      const fallback = buildClientGtuPaper({
-        subject: qpSubject,
-        marks: qpMarks,
-        bloomLevel: qpBloom,
-        topics: qpTopics,
-        facultyName,
-        department: "Information Technology",
-      });
-      paperData = {
-        questionPaper: fallback,
-        html: fallback.html,
-        markdown: fallback.markdown,
-      };
-    }
-
-    if (shouldDownload && paperData.html) {
-      const safeName = qpSubject.slice(0, 15).replace(/[^a-zA-Z0-9]/g, "_");
-      downloadBlob(`GTU_Question_Paper_${safeName}_${paperData.questionPaper.totalMarks}M.html`, paperData.html);
-    }
-
-    setShowQuestionPaperBuilder(false);
-    setMessages((prev) => [
-      ...prev,
-      {
-        sender: "user",
-        text: `📋 Request: GTU Question Paper for ${qpSubject} (${qpMarks}).\nSyllabus Focus: ${qpTopics}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      },
-      {
-        sender: "ai",
-        text: paperData.markdown,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      },
-    ]);
   };
 
+  if (initLoading) {
+    return (
+      <div className="fai-page">
+        <div className="fai-state" role="status">
+          <div className="fai-spinner" aria-hidden="true" />
+          <p>Initializing Faculty AI Teaching Assistant...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (initError) {
+    return (
+      <div className="fai-page">
+        <div className="fai-state fai-state--error" role="alert">
+          <AlertCircle size={32} />
+          <h2>Unable to load Faculty AI</h2>
+          <p>{initError}</p>
+          <button
+            type="button"
+            className="fai-btn fai-btn--primary"
+            onClick={initAssistant}
+          >
+            <RefreshCw size={15} />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="faculty-ai-page">
-      <div className="ai-header">
-        <div className="ai-header-left">
-          <div className="ai-avatar-badge">
-            <Bot size={28} />
+    <div className="fai-page">
+      {/* HEADER */}
+      <header className="fai-header">
+        <div className="fai-header-left">
+          <div className="fai-avatar-badge" aria-hidden="true">
+            <Bot size={22} />
           </div>
           <div>
-            <h1>Faculty AI Teaching Copilot</h1>
-            <p>Automated GTU Question Papers, 14-Week Lesson Plans, NBA CO-PO Matrices & Rubrics</p>
+            <h1>Faculty AI Teaching Assistant</h1>
+            <p>
+              Gemini-powered Question Paper Drafts, Lesson Plans, Rubrics &amp; Course Attendance Warnings
+            </p>
           </div>
         </div>
 
-        <div className="d-flex gap-2">
+        <div className="fai-header-actions">
           <button
             type="button"
-            className="btn btn-outline-primary rounded-pill px-3 d-flex align-items-center gap-1"
-            onClick={() => setShowQuestionPaperBuilder(true)}
+            className="fai-header-btn fai-header-btn--primary"
+            onClick={openPaperModal}
           >
-            <FileText size={16} /> GTU Paper Builder
+            <FileText size={16} />
+            GTU Paper Builder
           </button>
           <button
             type="button"
-            className="reset-chat-btn"
+            className="fai-header-btn fai-header-btn--ghost"
             onClick={() => {
+              setChatError("");
+              setLastFailedRequest(null);
               setMessages([
                 {
                   sender: "ai",
-                  text: `👋 Chat reset. Ask me anything about GTU question papers, syllabus planning, or attendance notices!`,
-                  timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  isGreeting: true,
+                  text: `Chat cleared, ${facultyName}. Ask me about lesson plans, CO-PO mapping, or attendance warnings for your assigned courses.`,
+                  timestamp: new Date().toLocaleTimeString([], {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  }),
                 },
               ]);
             }}
+            aria-label="Reset chat"
             title="Reset Chat"
           >
-            <RotateCcw size={16} />
+            <RotateCcw size={15} />
+            <span>Reset</span>
+          </button>
+        </div>
+      </header>
+
+      {/* QUICK ACTION PILLS */}
+      <div className="fai-prompts-bar">
+        <span className="fai-prompts-label">
+          <Sparkles size={14} aria-hidden="true" /> Prompts:
+        </span>
+        <div className="fai-prompts-row">
+          <button
+            type="button"
+            className="fai-prompt-chip"
+            onClick={() =>
+              handleSend(
+                "Generate a 14-week outcome-based lesson plan for one of my assigned courses."
+              )
+            }
+            disabled={isTyping}
+          >
+            <BookOpen size={15} />
+            14-Week Lesson Plan
+          </button>
+          <button
+            type="button"
+            className="fai-prompt-chip"
+            onClick={() =>
+              handleSend(
+                "Create an NBA CO-PO mapping table and continuous evaluation rubric."
+              )
+            }
+            disabled={isTyping}
+          >
+            <Award size={15} />
+            NBA CO-PO Matrix &amp; Rubrics
+          </button>
+          <button
+            type="button"
+            className="fai-prompt-chip"
+            onClick={() =>
+              handleSend(
+                "Draft an attendance warning circular listing students below 75% attendance from my assigned courses."
+              )
+            }
+            disabled={isTyping}
+          >
+            <AlertCircle size={15} />
+            Attendance Warning Notice
           </button>
         </div>
       </div>
 
-      {/* Quick Action Buttons */}
-      <div className="quick-actions-bar">
-        <button
-          type="button"
-          className="action-pill"
-          onClick={() => handleSend("Generate a 70 Marks GTU End-Semester Question Paper with Bloom's taxonomy")}
-        >
-          <Sparkles size={16} /> GTU End-Sem Paper (70M)
-        </button>
-        <button
-          type="button"
-          className="action-pill"
-          onClick={() => handleSend("Generate a 30 Marks GTU Mid-Semester Question Paper with Bloom's taxonomy")}
-        >
-          <FileText size={16} /> GTU Mid-Sem Paper (30M)
-        </button>
-        <button
-          type="button"
-          className="action-pill"
-          onClick={() => handleSend("Generate 14-Week Outcome-Based Lesson Plan for Web Application Development")}
-        >
-          <BookOpen size={16} /> 14-Week Lesson Plan
-        </button>
-        <button
-          type="button"
-          className="action-pill"
-          onClick={() => handleSend("Create NBA CO-PO Mapping & Continuous Evaluation Rubrics")}
-        >
-          <Award size={16} /> NBA CO-PO Matrix & Rubrics
-        </button>
-        <button
-          type="button"
-          className="action-pill"
-          onClick={() => handleSend("Draft GTU Attendance Detention Warning Notice for Defaulter Students")}
-        >
-          <AlertCircle size={16} /> Attendance Warning Notice
-        </button>
-      </div>
-
-      {/* Chat Container */}
-      <div className="faculty-chat-container">
-        <div className="messages-area">
+      {/* CHAT CONTAINER */}
+      <div className="fai-chat-box">
+        <div className="fai-messages-area">
           {messages.map((msg, index) => (
-            <div key={index} className={`message-bubble-wrapper ${msg.sender}`}>
-              <div className="bubble-avatar">
-                {msg.sender === "ai" ? <Bot size={18} /> : "F"}
+            <div
+              key={index}
+              className={`fai-bubble-wrapper ${
+                msg.sender === "user"
+                  ? "fai-bubble-wrapper--user"
+                  : "fai-bubble-wrapper--ai"
+              }`}
+            >
+              <div className="fai-bubble-avatar" aria-hidden="true">
+                {msg.sender === "ai" ? <Bot size={17} /> : "F"}
               </div>
 
-              <div className="message-content-box">
-                <div className="message-text">
-                  {msg.text.split("\n").map((line, lIdx) => {
-                    if (line.startsWith("• ") || line.startsWith("- ")) {
-                      return (
-                        <div key={lIdx} className="bullet-point">
-                          {line}
-                        </div>
-                      );
-                    }
-                    if (line.startsWith("1. ") || line.startsWith("2. ") || line.startsWith("3. ") || line.startsWith("4. ") || line.startsWith("5. ")) {
-                      return (
-                        <div key={lIdx} className="numbered-point fw-medium">
-                          {line}
-                        </div>
-                      );
-                    }
-                    return line ? <p key={lIdx} className="mb-1">{line}</p> : <div key={lIdx} className="my-1" />;
-                  })}
+              <div className="fai-message-card">
+                {msg.draftBadge && (
+                  <div className="fai-draft-pill">{msg.draftBadge}</div>
+                )}
+
+                <div className="fai-message-text">
+                  {renderFormattedReply(msg.text)}
                 </div>
 
-                <div className="message-footer">
-                  <span className="message-time">{msg.timestamp}</span>
+                <div className="fai-message-footer">
+                  <span>{msg.timestamp}</span>
                   {msg.sender === "ai" && (
                     <button
-                      className="copy-btn"
+                      type="button"
+                      className="fai-copy-btn"
                       onClick={() => handleCopy(msg.text, index)}
-                      title="Copy message text"
                     >
                       {copiedIndex === index ? (
                         <>
-                          <Check size={13} className="text-success" /> Copied
+                          <Check size={13} /> Copied
                         </>
                       ) : (
                         <>
@@ -371,24 +619,48 @@ function FacultyAI() {
           ))}
 
           {isTyping && (
-            <div className="message-bubble-wrapper ai">
-              <div className="bubble-avatar">
-                <Bot size={18} />
+            <div className="fai-bubble-wrapper fai-bubble-wrapper--ai">
+              <div className="fai-bubble-avatar" aria-hidden="true">
+                <Bot size={17} />
               </div>
-              <div className="typing-indicator-box">
-                <span className="dot"></span>
-                <span className="dot"></span>
-                <span className="dot"></span>
+              <div className="fai-typing-box" aria-label="AI is generating reply">
+                <span className="fai-dot" />
+                <span className="fai-dot" />
+                <span className="fai-dot" />
               </div>
+            </div>
+          )}
+
+          {chatError && (
+            <div className="fai-error-banner" role="alert">
+              <div className="fai-error-text">
+                <AlertCircle size={16} />
+                <span>{chatError}</span>
+              </div>
+              {lastFailedRequest && (
+                <button
+                  type="button"
+                  className="fai-btn fai-btn--danger-outline"
+                  onClick={() =>
+                    handleSend(lastFailedRequest.query, {
+                      appendUser: false,
+                      overrideHistory: lastFailedRequest.history,
+                    })
+                  }
+                  disabled={isTyping}
+                >
+                  <RefreshCw size={14} />
+                  Retry
+                </button>
+              )}
             </div>
           )}
 
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Input Bar */}
         <form
-          className="ai-input-bar"
+          className="fai-input-bar"
           onSubmit={(e) => {
             e.preventDefault();
             handleSend();
@@ -396,121 +668,188 @@ function FacultyAI() {
         >
           <input
             type="text"
-            placeholder="Ask AI to draft question papers, lesson plans, lab viva rubrics, or circulars..."
+            maxLength={MAX_MESSAGE_LENGTH}
+            placeholder="Ask Gemini to draft lesson plans, evaluation rubrics, or course attendance warnings..."
+            aria-label="Prompt input"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={isTyping}
           />
-          <button type="submit" className="send-btn" disabled={!input.trim() || isTyping}>
-            <Send size={18} />
+          <span className="fai-char-count">
+            {input.length}/{MAX_MESSAGE_LENGTH}
+          </span>
+          <button
+            type="submit"
+            className="fai-btn fai-btn--primary"
+            disabled={!input.trim() || isTyping}
+          >
+            <Send size={16} />
             <span>Generate</span>
           </button>
         </form>
+
+        <p className="fai-disclaimer">
+          AI can make mistakes. Always verify generated question paper drafts and attendance warnings before publishing.
+        </p>
       </div>
 
       {/* QUESTION PAPER BUILDER MODAL */}
-      {showQuestionPaperBuilder && (
-        <div className="modal-backdrop-custom">
-          <div className="modal-card-custom" style={{ maxWidth: "600px" }}>
-            <div className="d-flex justify-content-between align-items-center mb-3">
-              <h3 className="h5 fw-bold text-navy m-0 d-flex align-items-center gap-2">
-                <FileText size={20} className="text-primary" /> GTU Question Paper Generator
-              </h3>
+      {showPaperModal && (
+        <div
+          className="fai-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fai-paper-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isGeneratingPaper) {
+              setShowPaperModal(false);
+            }
+          }}
+        >
+          <div className="fai-modal">
+            <div className="fai-modal-header">
+              <div>
+                <h2 id="fai-paper-modal-title">GTU Question Paper Generator</h2>
+                <p>
+                  AI Draft - Faculty Review Required · Marks automatically verified against scheme total
+                </p>
+              </div>
               <button
                 type="button"
-                className="btn btn-sm btn-light rounded-circle"
-                onClick={() => setShowQuestionPaperBuilder(false)}
+                className="fai-close-btn"
+                onClick={() => !isGeneratingPaper && setShowPaperModal(false)}
+                aria-label="Close paper builder dialog"
               >
                 <X size={18} />
               </button>
             </div>
 
-            <div className="mb-3">
-              <label className="form-label small fw-bold">Subject & GTU Code</label>
-              <select
-                className="form-select"
-                value={qpSubject}
-                onChange={(e) => handleSubjectChange(e.target.value)}
-              >
-                {GTU_SUBJECT_LIST.map((subj) => (
-                  <option key={subj.name} value={subj.name}>
-                    {subj.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <div className="fai-modal-body">
+              {paperError && (
+                <div className="fai-error-banner" role="alert">
+                  <div className="fai-error-text">
+                    <AlertCircle size={16} />
+                    <span>{paperError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="fai-btn fai-btn--danger-outline"
+                    onClick={() => handleGeneratePaper(lastPaperDownloadMode)}
+                    disabled={isGeneratingPaper}
+                  >
+                    <RefreshCw size={14} />
+                    Retry
+                  </button>
+                </div>
+              )}
 
-            <div className="row g-2 mb-3">
-              <div className="col-md-6">
-                <label className="form-label small fw-bold">Exam Scheme & Duration</label>
+              <div className="fai-field">
+                <label htmlFor="fai-qp-course">Subject / Assigned Course</label>
                 <select
-                  className="form-select"
-                  value={qpMarks}
-                  onChange={(e) => setQpMarks(e.target.value)}
+                  id="fai-qp-course"
+                  value={qpSubjectOption}
+                  onChange={(e) => setQpSubjectOption(e.target.value)}
+                  disabled={isGeneratingPaper}
                 >
-                  <option value="70 Marks (GTU End-Sem - 2 hr 30 min)">70 Marks (GTU End-Sem - 2 hr 30 min)</option>
-                  <option value="30 Marks (Mid-Semester - 1 hr 15 min)">30 Marks (Mid-Semester - 1 hr 15 min)</option>
-                  <option value="20 Marks (Continuous Internal Test - 45 min)">20 Marks (Continuous Internal Test - 45 min)</option>
+                  {assignedCourses.map((c) => {
+                    const label = `${c.name} (${c.code})`;
+                    return (
+                      <option key={c.code} value={label}>
+                        {label}
+                      </option>
+                    );
+                  })}
+                  <option value="__custom__">Other / Custom Subject...</option>
                 </select>
               </div>
 
-              <div className="col-md-6">
-                <label className="form-label small fw-bold">Bloom's Taxonomy Focus</label>
-                <select
-                  className="form-select"
-                  value={qpBloom}
-                  onChange={(e) => setQpBloom(e.target.value)}
-                >
-                  <option value="Balanced (Understand, Analyze, Apply)">Balanced (Understand, Analyze, Apply)</option>
-                  <option value="Higher Order Thinking (Evaluate, Create)">Higher Order Thinking (Evaluate, Create)</option>
-                  <option value="Foundational (Remember, Understand)">Foundational (Remember, Understand)</option>
-                </select>
+              {qpSubjectOption === "__custom__" && (
+                <div className="fai-field">
+                  <label htmlFor="fai-qp-custom">Custom Subject Name &amp; Code</label>
+                  <input
+                    id="fai-qp-custom"
+                    type="text"
+                    placeholder="e.g. Computer Networks (3150710)"
+                    value={qpCustomSubject}
+                    onChange={(e) => setQpCustomSubject(e.target.value)}
+                    disabled={isGeneratingPaper}
+                  />
+                </div>
+              )}
+
+              <div className="fai-field-row">
+                <div className="fai-field">
+                  <label htmlFor="fai-qp-marks">Exam Scheme &amp; Total Marks</label>
+                  <select
+                    id="fai-qp-marks"
+                    value={qpMarks}
+                    onChange={(e) => setQpMarks(e.target.value)}
+                    disabled={isGeneratingPaper}
+                  >
+                    {EXAM_SCHEMES.map((scheme) => (
+                      <option key={scheme} value={scheme}>
+                        {scheme}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="fai-field">
+                  <label htmlFor="fai-qp-bloom">Bloom&apos;s Taxonomy Focus</label>
+                  <select
+                    id="fai-qp-bloom"
+                    value={qpBloom}
+                    onChange={(e) => setQpBloom(e.target.value)}
+                    disabled={isGeneratingPaper}
+                  >
+                    {BLOOM_LEVELS.map((lvl) => (
+                      <option key={lvl} value={lvl}>
+                        {lvl}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="fai-field">
+                <label htmlFor="fai-qp-topics">Syllabus Topics to Include</label>
+                <textarea
+                  id="fai-qp-topics"
+                  rows={3}
+                  placeholder="e.g. B+ Trees, Two-Phase Locking (2PL), Normalization (BCNF), Query Optimization"
+                  value={qpTopics}
+                  onChange={(e) => setQpTopics(e.target.value)}
+                  disabled={isGeneratingPaper}
+                />
               </div>
             </div>
 
-            <div className="mb-3">
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <label className="form-label small fw-bold m-0">Specific Topic Modules to Include</label>
-                <span className="badge bg-light text-muted border" style={{ fontSize: "11px" }}>
-                  Auto-updates with subject
-                </span>
-              </div>
-              <textarea
-                rows={2}
-                className="form-control"
-                value={qpTopics}
-                onChange={(e) => setQpTopics(e.target.value)}
-                placeholder="e.g. TCP/IP, Routing Protocols, Subnetting, Socket Programming"
-              />
-              <small className="text-muted d-block mt-1" style={{ fontSize: "11.5px" }}>
-                💡 Automatically loads standard GTU syllabus topics. You can add or edit specific modules.
-              </small>
-            </div>
-
-            <div className="d-flex justify-content-end gap-2 pt-3 border-top">
+            <div className="fai-modal-footer">
               <button
                 type="button"
-                className="btn btn-secondary rounded-pill px-3"
-                onClick={() => setShowQuestionPaperBuilder(false)}
+                className="fai-btn fai-btn--secondary"
+                onClick={() => setShowPaperModal(false)}
                 disabled={isGeneratingPaper}
               >
                 Close
               </button>
               <button
                 type="button"
-                className="btn btn-outline-primary rounded-pill px-3 d-flex align-items-center gap-1"
+                className="fai-btn fai-btn--outline"
                 onClick={() => handleGeneratePaper(false)}
                 disabled={isGeneratingPaper}
               >
-                <FileText size={16} /> View in Chat
+                <FileText size={15} />
+                {isGeneratingPaper ? "Generating..." : "View in Chat"}
               </button>
               <button
                 type="button"
-                className="btn btn-primary rounded-pill px-4 d-flex align-items-center gap-2"
+                className="fai-btn fai-btn--primary"
                 onClick={() => handleGeneratePaper(true)}
                 disabled={isGeneratingPaper}
               >
-                <Download size={16} /> {isGeneratingPaper ? "Generating..." : "Generate & Download HTML"}
+                <Download size={15} />
+                {isGeneratingPaper ? "Generating..." : "Generate & Download HTML"}
               </button>
             </div>
           </div>

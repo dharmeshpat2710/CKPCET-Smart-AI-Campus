@@ -2,7 +2,7 @@ import "./navbar.css";
 import { useState } from "react";
 import { NavLink } from "react-router-dom";
 import logo from "../../assets/images/logo.png";
-import { Sparkles, Menu, X, Image as ImageIcon } from "lucide-react";
+import { LogIn, Menu, X } from "lucide-react";
 
 function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -89,8 +89,8 @@ function Navbar() {
               to="/login"
               onClick={closeMobileMenu}
             >
-              <Sparkles size={16} className="sparkle-icon" />
-              <span>Smart Portal Login</span>
+              <LogIn size={16} />
+              <span>Login</span>
             </NavLink>
           </div>
         </div>

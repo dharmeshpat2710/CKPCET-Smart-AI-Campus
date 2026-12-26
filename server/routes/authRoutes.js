@@ -1,7 +1,9 @@
 ﻿import express from "express";
 import {
   login,
+  getCaptcha,
   sendLoginOtp,
+  resendLoginOtp,
   verifyLoginOtp,
   forgotPasswordSendOtp,
   forgotPasswordVerifyOtp,
@@ -13,8 +15,10 @@ import { verifyToken } from "../middleware/auth.js";
 
 const router = express.Router();
 
+router.get("/captcha", getCaptcha);
 router.post("/login", login);
 router.post("/send-otp", sendLoginOtp);
+router.post("/resend-otp", resendLoginOtp);
 router.post("/verify-otp", verifyLoginOtp);
 
 // Forgot Password API

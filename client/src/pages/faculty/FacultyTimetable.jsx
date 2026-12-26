@@ -1,329 +1,392 @@
-import "./FacultyTimetable.css";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  CalendarDays,
-  Clock3,
+  Calendar,
+  Clock,
   MapPin,
-  BookOpen,
-  PlusCircle,
   Download,
-  CheckCircle2,
-  X,
   Users,
-  Sparkles,
+  BookOpen,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
-import { useState } from "react";
-import { downloadBlob } from "../../utils/downloadHelper";
+import { API_BASE_URL } from "../../services/api";
+import "./FacultyTimetable.css";
 
-const initialTimetable = [
-  {
-    id: 1,
-    day: "Monday",
-    code: "3150710",
-    subject: "Advanced DBMS",
-    type: "Theory Lecture",
-    batch: "Div A (All)",
-    time: "09:00 AM - 10:00 AM",
-    room: "LH-302 (Academic Block A)",
-  },
-  {
-    id: 2,
-    day: "Monday",
-    code: "3150710",
-    subject: "ADBMS Practical Lab",
-    type: "Practical Laboratory",
-    batch: "Batch A1 (34 Students)",
-    time: "10:15 AM - 12:15 PM",
-    room: "Lab 402 (Database Sandbox)",
-  },
-  {
-    id: 3,
-    day: "Tuesday",
-    code: "3150711",
-    subject: "Web Application Development",
-    type: "Theory Lecture",
-    batch: "Div A (All)",
-    time: "11:00 AM - 12:00 PM",
-    room: "LH-304",
-  },
-  {
-    id: 4,
-    day: "Wednesday",
-    code: "3150710",
-    subject: "Advanced DBMS",
-    type: "Theory Lecture",
-    batch: "Div A (All)",
-    time: "09:00 AM - 10:00 AM",
-    room: "LH-302",
-  },
-  {
-    id: 5,
-    day: "Thursday",
-    code: "3170701",
-    subject: "Information & Network Security",
-    type: "Theory Lecture",
-    batch: "Sem 7 IT",
-    time: "02:00 PM - 03:00 PM",
-    room: "LH-301",
-  },
-  {
-    id: 6,
-    day: "Friday",
-    code: "3150711",
-    subject: "WAD Practical Lab",
-    type: "Practical Laboratory",
-    batch: "Batch A2 (34 Students)",
-    time: "10:15 AM - 12:15 PM",
-    room: "Lab 404 (Full Stack Lab)",
-  },
-  {
-    id: 7,
-    day: "Friday",
-    code: "3150799",
-    subject: "Final Year Capstone Project Guidance",
-    type: "Project Mentorship",
-    batch: "Group 12 & 14",
-    time: "03:00 PM - 04:00 PM",
-    room: "Seminar Hall & Room 302",
-  },
+const DAYS_OF_WEEK = [
+  "All Days",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
 ];
 
+function getLocalWeekdayName(date = new Date()) {
+  const names = [
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+  ];
+  return names[date.getDay()] || "Monday";
+}
+
+function getDefaultDayTab(date = new Date()) {
+  const today = getLocalWeekdayName(date);
+  return DAYS_OF_WEEK.includes(today) ? today : "All Days";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function clearSessionAndRedirect(navigate) {
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("facultyProfile");
+  localStorage.removeItem("studentProfile");
+  localStorage.removeItem("userProfile");
+  navigate("/login", { replace: true });
+}
+
 function FacultyTimetable() {
-  const [timetableList, setTimetableList] = useState(initialTimetable);
-  const [selectedDay, setSelectedDay] = useState("All Days");
-  const [showAddModal, setShowAddModal] = useState(false);
+  const navigate = useNavigate();
 
-  // Form states
-  const [newDay, setNewDay] = useState("Monday");
-  const [newSubject, setNewSubject] = useState("Advanced DBMS");
-  const [newCode, setNewCode] = useState("3150710");
-  const [newType, setNewType] = useState("Theory Lecture");
-  const [newBatch, setNewBatch] = useState("Div A");
-  const [newTime, setNewTime] = useState("09:00 AM - 10:00 AM");
-  const [newRoom, setNewRoom] = useState("LH-302");
+  const [schedule, setSchedule] = useState([]);
+  const [facultyInfo, setFacultyInfo] = useState({
+    facultyId: "",
+    name: "",
+    designation: "",
+    department: "",
+  });
+  const [selectedDay, setSelectedDay] = useState(() => getDefaultDayTab());
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const now = new Date();
+    return now.getHours() * 60 + now.getMinutes();
+  });
+  const [todayWeekday, setTodayWeekday] = useState(() => getLocalWeekdayName());
 
-  const days = ["All Days", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const filteredTimetable =
-    selectedDay === "All Days"
-      ? timetableList
-      : timetableList.filter((item) => item.day === selectedDay);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = new Date();
+      setNowMinutes(now.getHours() * 60 + now.getMinutes());
+      setTodayWeekday(getLocalWeekdayName(now));
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
 
-  const handleAddSlot = (e) => {
-    e.preventDefault();
-    const newSlot = {
-      id: Date.now(),
-      day: newDay,
-      code: newCode,
-      subject: newSubject,
-      type: newType,
-      batch: newBatch,
-      time: newTime,
-      room: newRoom,
-    };
+  const fetchTimetable = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    const role = localStorage.getItem("userRole");
+    if (!token || (role && role !== "faculty")) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
 
-    setTimetableList([...timetableList, newSlot]);
-    setShowAddModal(false);
-    alert("New lecture slot added to your faculty teaching schedule!");
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`${API_BASE_URL}/faculty/timetable`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Unable to load faculty timetable.");
+      }
+
+      setSchedule(Array.isArray(data.schedule) ? data.schedule : []);
+      if (data.faculty) {
+        setFacultyInfo({
+          facultyId: data.faculty.facultyId || "",
+          name: data.faculty.name || "",
+          designation: data.faculty.designation || "",
+          department: data.faculty.department || "",
+        });
+      }
+    } catch (err) {
+      setError(err.message || "Failed to load timetable from server.");
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    fetchTimetable();
+  }, [fetchTimetable]);
+
+  const isCurrentClass = (slot) => {
+    if (!slot || slot.day !== todayWeekday) return false;
+    const start = Number(slot.startMinutes);
+    const end = Number(slot.endMinutes);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return false;
+    return nowMinutes >= start && nowMinutes < end;
   };
 
-  const handleExportTimetable = () => {
-    const html = `<!DOCTYPE html><html><head><title>Faculty Teaching Timetable - Prof. Suhani Chauhan</title><style>body{font-family:sans-serif;padding:30px;line-height:1.6;}table{width:100%;border-collapse:collapse;margin-top:15px;}th,td{border:1px solid #ccc;padding:8px;text-align:left;}th{background:#0f3460;color:#fff;}h2,h3{color:#0f3460;margin:4px 0;}</style></head><body><h2>C.K. Pithawala College of Engineering & Technology</h2><h3>Weekly Faculty Teaching Schedule</h3><p><strong>Faculty:</strong> Prof. Suhani Chauhan (Assistant Professor, Information Technology)</p><p><strong>GTU Institute Code:</strong> 009 | <strong>Academic Term:</strong> 2026-27</p><table><thead><tr><th>Day</th><th>Time Slot</th><th>Subject Code & Name</th><th>Session Type</th><th>Target Batch</th><th>Room / Lab</th></tr></thead><tbody>${timetableList.map(t => `<tr><td><strong>${t.day}</strong></td><td>${t.time}</td><td>${t.code} - ${t.subject}</td><td>${t.type}</td><td>${t.batch}</td><td>${t.room}</td></tr>`).join('')}</tbody></table></body></html>`;
-    downloadBlob("CKPCET_Faculty_Timetable_Prof_Suhani_Chauhan.html", html);
+  const filteredSchedule = schedule.filter((item) =>
+    selectedDay === "All Days" ? true : item.day === selectedDay
+  );
+
+  const todayCount = schedule.filter((item) => item.day === todayWeekday).length;
+  const theoryCount = schedule.filter((item) =>
+    String(item.type || "").toLowerCase().includes("theory")
+  ).length;
+  const labCount = schedule.filter((item) =>
+    String(item.type || "").toLowerCase().includes("lab")
+  ).length;
+
+  const handleDownloadReport = () => {
+    const generatedAt = new Date().toLocaleString("en-IN");
+    const rowsHtml = filteredSchedule
+      .map(
+        (item) => `
+          <tr>
+            <td>${escapeHtml(item.day)}</td>
+            <td>${escapeHtml(item.time)}</td>
+            <td>${escapeHtml(item.subject)}${item.code ? ` (${escapeHtml(item.code)})` : ""}</td>
+            <td>${escapeHtml(item.type || "Theory Lecture")}</td>
+            <td>${escapeHtml(item.batch || item.semester || "—")}</td>
+            <td>${escapeHtml(item.room || "—")}</td>
+          </tr>
+        `
+      )
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Faculty Timetable Report — ${escapeHtml(facultyInfo.name || "CKPCET")}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #0f172a; margin: 32px; }
+    h1 { color: #0b3c7a; margin-bottom: 4px; }
+    .meta { color: #475569; font-size: 13px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; font-size: 13px; }
+    th { background: #0b3c7a; color: #ffffff; }
+    tr:nth-child(even) td { background: #f8fafc; }
+  </style>
+</head>
+<body>
+  <h1>CKPCET Faculty Timetable Report</h1>
+  <div class="meta">
+    Faculty: <strong>${escapeHtml(facultyInfo.name || "Faculty Member")}</strong>
+    ${facultyInfo.facultyId ? ` (${escapeHtml(facultyInfo.facultyId)})` : ""}
+    ${facultyInfo.department ? ` · ${escapeHtml(facultyInfo.department)}` : ""}
+    <br />
+    Filter: ${escapeHtml(selectedDay)} · Generated: ${escapeHtml(generatedAt)}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>Day</th>
+        <th>Time Slot</th>
+        <th>Course / Subject</th>
+        <th>Type</th>
+        <th>Batch / Semester</th>
+        <th>Room / Lab</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml || '<tr><td colspan="6">No timetable slots found for this selection.</td></tr>'}
+    </tbody>
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `CKPCET_Faculty_Timetable_${(facultyInfo.facultyId || "report").replace(/[^a-zA-Z0-9_-]/g, "")}.html`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
   };
+
+  if (loading) {
+    return (
+      <div className="ftt-page">
+        <div className="ftt-state" role="status">
+          <div className="ftt-spinner" aria-hidden="true" />
+          <p>Loading your teaching schedule...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="ftt-page">
+        <div className="ftt-state ftt-state--error" role="alert">
+          <AlertCircle size={32} />
+          <h2>Unable to load timetable</h2>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="ftt-btn ftt-btn--primary"
+            onClick={fetchTimetable}
+          >
+            <RefreshCw size={15} />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="faculty-timetable">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div className="ftt-page">
+      {/* HEADER */}
+      <header className="ftt-header">
         <div>
-          <p className="page-tag">FACULTY PORTAL</p>
-          <h1>Faculty Teaching Schedule & Timetable</h1>
-          <span>Weekly theory lectures, laboratory allocations, and research mentorship slots.</span>
+          <p className="ftt-kicker">Weekly Teaching Schedule</p>
+          <h1>Faculty Timetable</h1>
+          <p className="ftt-subtitle">
+            {facultyInfo.name ? `${facultyInfo.name}` : "Assigned Schedule"}
+            {facultyInfo.department ? ` · ${facultyInfo.department}` : ""}
+            {" · Centrally managed by Administration"}
+          </p>
         </div>
 
-        <div className="d-flex gap-2">
-          <button
-            type="button"
-            className="btn btn-outline-success rounded-pill px-3 fw-bold"
-            onClick={handleExportTimetable}
-          >
-            <Download size={16} className="me-1 d-inline" /> Export Timetable PDF
-          </button>
+        <button
+          type="button"
+          className="ftt-btn ftt-btn--secondary"
+          onClick={handleDownloadReport}
+          disabled={filteredSchedule.length === 0}
+        >
+          <Download size={16} />
+          Download Report
+        </button>
+      </header>
 
-          <button
-            type="button"
-            className="btn btn-primary rounded-pill px-4 fw-bold"
-            onClick={() => setShowAddModal(true)}
-          >
-            <PlusCircle size={16} className="me-1 d-inline" /> Add Lecture Slot
-          </button>
+      {/* STATS */}
+      <section className="ftt-stats-row" aria-label="Schedule overview">
+        <div className="ftt-stat-card">
+          <span className="ftt-stat-label">Today ({todayWeekday})</span>
+          <strong className="ftt-stat-value">{todayCount}</strong>
         </div>
+        <div className="ftt-stat-card">
+          <span className="ftt-stat-label">Total Weekly Slots</span>
+          <strong className="ftt-stat-value">{schedule.length}</strong>
+        </div>
+        <div className="ftt-stat-card">
+          <span className="ftt-stat-label">Theory / Labs</span>
+          <strong className="ftt-stat-value">
+            {theoryCount} / {labCount}
+          </strong>
+        </div>
+      </section>
+
+      {/* DAY FILTER */}
+      <div className="ftt-days-bar" role="tablist" aria-label="Filter by weekday">
+        {DAYS_OF_WEEK.map((day) => {
+          const isToday = day === todayWeekday;
+          return (
+            <button
+              key={day}
+              type="button"
+              className={`ftt-day-btn ${selectedDay === day ? "ftt-day-btn--active" : ""}`}
+              onClick={() => setSelectedDay(day)}
+            >
+              <span>{day}</span>
+              {isToday && <span className="ftt-today-dot">Today</span>}
+            </button>
+          );
+        })}
       </div>
 
-      {/* DAY SELECTOR PILLS */}
-      <div className="d-flex gap-2 flex-wrap mb-4 bg-white p-3 rounded-4 border shadow-sm">
-        {days.map((day) => (
-          <button
-            key={day}
-            type="button"
-            className={`btn btn-sm px-3 rounded-pill fw-semibold ${
-              selectedDay === day ? "btn-primary" : "btn-outline-secondary"
-            }`}
-            onClick={() => setSelectedDay(day)}
-          >
-            {day}
-          </button>
-        ))}
-      </div>
-
-      {/* TIMETABLE GRID */}
-      <div className="timetable-grid">
-        {filteredTimetable.map((lecture) => (
-          <div className="lecture-card" key={lecture.id}>
-            <div className="lecture-top">
-              <CalendarDays size={24} />
-              <div>
-                <h2>{lecture.day}</h2>
-                <span className="badge bg-light text-dark border small mt-1">{lecture.type}</span>
-              </div>
-            </div>
-
-            <span className="small text-muted font-monospace d-block mb-1">GTU {lecture.code}</span>
-            <h3>{lecture.subject}</h3>
-
-            <div className="lecture-info">
-              <div>
-                <Clock3 size={18} />
-                <span>{lecture.time}</span>
-              </div>
-
-              <div>
-                <MapPin size={18} />
-                <span>{lecture.room}</span>
-              </div>
-
-              <div>
-                <Users size={18} />
-                <span>Batch: <strong>{lecture.batch}</strong></span>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* ADD LECTURE MODAL */}
-      {showAddModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 540 }}>
-            <div className="profile-modal-header">
-              <h2>Add Timetable Session Slot</h2>
-              <button className="close-btn" onClick={() => setShowAddModal(false)}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddSlot} className="p-4">
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Day of Week</label>
-                  <select
-                    className="form-select"
-                    value={newDay}
-                    onChange={(e) => setNewDay(e.target.value)}
+      {/* SCHEDULE LIST */}
+      {filteredSchedule.length === 0 ? (
+        <div className="ftt-state">
+          <Calendar size={36} className="ftt-muted-icon" />
+          <h2>
+            {schedule.length === 0
+              ? "No timetable slots assigned yet"
+              : `No classes scheduled for ${selectedDay}`}
+          </h2>
+          <p>
+            {schedule.length === 0
+              ? "Teaching slots allocated to your faculty profile by the administrator will appear here."
+              : 'Select another weekday or "All Days" to view your full weekly schedule.'}
+          </p>
+        </div>
+      ) : (
+        <div className="ftt-grid">
+          {filteredSchedule.map((slot) => {
+            const activeNow = isCurrentClass(slot);
+            const isLab = String(slot.type || "").toLowerCase().includes("lab");
+            return (
+              <article
+                className={`ftt-card ${activeNow ? "ftt-card--current" : ""}`}
+                key={slot.id}
+              >
+                <div className="ftt-card-top">
+                  <div className="ftt-badges">
+                    <span className="ftt-day-badge">{slot.day}</span>
+                    {activeNow && (
+                      <span className="ftt-live-badge">Current Class</span>
+                    )}
+                  </div>
+                  <span
+                    className={`ftt-type-badge ${
+                      isLab ? "ftt-type--lab" : "ftt-type--lecture"
+                    }`}
                   >
-                    <option>Monday</option>
-                    <option>Tuesday</option>
-                    <option>Wednesday</option>
-                    <option>Thursday</option>
-                    <option>Friday</option>
-                    <option>Saturday</option>
-                  </select>
+                    {slot.type || "Theory Lecture"}
+                  </span>
                 </div>
 
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Session Type</label>
-                  <select
-                    className="form-select"
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value)}
-                  >
-                    <option>Theory Lecture</option>
-                    <option>Practical Laboratory</option>
-                    <option>Project Mentorship</option>
-                    <option>Tutorial Session</option>
-                  </select>
-                </div>
-              </div>
+                <h3 className="ftt-subject">{slot.subject}</h3>
+                {slot.code && (
+                  <p className="ftt-code">Course Code: {slot.code}</p>
+                )}
 
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Subject Name</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={newSubject}
-                    onChange={(e) => setNewSubject(e.target.value)}
-                    required
-                  />
+                <div className="ftt-details">
+                  <div className="ftt-detail-row">
+                    <Clock size={15} aria-hidden="true" />
+                    <span>{slot.time}</span>
+                  </div>
+                  <div className="ftt-detail-row">
+                    <MapPin size={15} aria-hidden="true" />
+                    <span>Room: {slot.room || "TBA"}</span>
+                  </div>
+                  <div className="ftt-detail-row">
+                    <Users size={15} aria-hidden="true" />
+                    <span>Batch: {slot.batch || slot.semester || "General"}</span>
+                  </div>
+                  {slot.semester && (
+                    <div className="ftt-detail-row">
+                      <BookOpen size={15} aria-hidden="true" />
+                      <span>
+                        {slot.semester}
+                        {slot.department ? ` · ${slot.department}` : ""}
+                      </span>
+                    </div>
+                  )}
                 </div>
-
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">GTU Course Code</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={newCode}
-                    onChange={(e) => setNewCode(e.target.value)}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="row g-3 mb-4">
-                <div className="col-md-4">
-                  <label className="form-label fw-bold small">Time Slot</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={newTime}
-                    onChange={(e) => setNewTime(e.target.value)}
-                  />
-                </div>
-
-                <div className="col-md-4">
-                  <label className="form-label fw-bold small">Room / Lab</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={newRoom}
-                    onChange={(e) => setNewRoom(e.target.value)}
-                  />
-                </div>
-
-                <div className="col-md-4">
-                  <label className="form-label fw-bold small">Target Batch</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={newBatch}
-                    onChange={(e) => setNewBatch(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <div className="d-flex justify-content-end gap-2">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowAddModal(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary fw-bold px-4">
-                  Save Slot
-                </button>
-              </div>
-            </form>
-          </div>
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

@@ -54,10 +54,14 @@ class XBaseQueryEngine {
       process.env.DATABASE_URL ||
       "postgresql://postgres:postgres@localhost:5432/ckpcet_campus";
 
+    const isLocalPg =
+      connStr.includes("localhost") || connStr.includes("127.0.0.1");
+
     try {
       this.pgPool = new Pool({
         connectionString: connStr,
-        connectionTimeoutMillis: 3000,
+        connectionTimeoutMillis: isLocalPg ? 3000 : 10000,
+        ...(isLocalPg ? {} : { ssl: { rejectUnauthorized: false } }),
       });
 
       const client = await this.pgPool.connect();
@@ -108,6 +112,22 @@ class XBaseQueryEngine {
             updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
             UNIQUE(enrollment, course_code, component)
           );
+          ALTER TABLE students ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'Active';
+          ALTER TABLE faculty ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'Active';
+          ALTER TABLE departments ADD COLUMN IF NOT EXISTS status VARCHAR(50) DEFAULT 'Active';
+          ALTER TABLE departments ADD COLUMN IF NOT EXISTS hod_faculty_id VARCHAR(20);
+          ALTER TABLE departments ADD COLUMN IF NOT EXISTS labs INT DEFAULT 0;
+          ALTER TABLE fee_accounts ADD COLUMN IF NOT EXISTS reason TEXT DEFAULT '';
+          ALTER TABLE fee_accounts ADD COLUMN IF NOT EXISTS updated_by VARCHAR(100) DEFAULT '';
+          ALTER TABLE fee_accounts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+          ALTER TABLE exam_results ADD COLUMN IF NOT EXISTS reason TEXT DEFAULT '';
+          ALTER TABLE exam_results ADD COLUMN IF NOT EXISTS updated_by VARCHAR(100) DEFAULT '';
+          ALTER TABLE exam_results ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP;
+          ALTER TABLE library_books ADD COLUMN IF NOT EXISTS status VARCHAR(30) DEFAULT 'Active';
+          ALTER TABLE library_books ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE;
+          ALTER TABLE placement_drives ADD COLUMN IF NOT EXISTS is_archived BOOLEAN DEFAULT FALSE;
+          ALTER TABLE placement_drives ADD COLUMN IF NOT EXISTS archived_at TIMESTAMP WITH TIME ZONE;
+          ALTER TABLE placement_drives ADD COLUMN IF NOT EXISTS package_lpa NUMERIC(6,2);
         `);
 
         // Check if library_books is empty, seed initial books

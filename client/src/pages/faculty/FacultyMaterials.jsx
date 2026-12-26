@@ -1,362 +1,824 @@
-import { useState, useEffect } from "react";
-import "./FacultyMaterials.css";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
+  FolderOpen,
   FileText,
   Upload,
   Search,
   Download,
+  Edit3,
   Trash2,
-  Filter,
-  Plus,
-  BookOpen,
   X,
-  CheckCircle2,
   FileSpreadsheet,
   Presentation,
-  PlusCircle,
-  Edit,
+  Archive,
+  AlertCircle,
+  CheckCircle2,
+  RefreshCw,
 } from "lucide-react";
-import { downloadNoticeFile } from "../../utils/downloadHelper";
+import { API_BASE_URL } from "../../services/api";
+import "./FacultyMaterials.css";
 
-function getIcon(format) {
-  if (format === "PPT") return <Presentation size={28} />;
-  if (format === "XLS" || format === "Spreadsheet") return <FileSpreadsheet size={28} />;
-  return <FileText size={28} />;
+const ALLOWED_EXTENSIONS = [".pdf", ".ppt", ".pptx", ".docx", ".xlsx", ".zip"];
+const MAX_MATERIAL_BYTES = 20 * 1024 * 1024; // 20 MB
+
+const MATERIAL_TYPES = [
+  "Lecture Notes / PPT Slides",
+  "Lab Manual & Practical Codes",
+  "GTU Question Bank with Solutions",
+  "Reference Book Chapter / Paper",
+  "Project & Case Study",
+];
+
+function getFileExtension(name) {
+  const idx = String(name || "").lastIndexOf(".");
+  return idx >= 0 ? String(name).slice(idx).toLowerCase() : "";
+}
+
+function formatBytesPreview(bytes) {
+  const num = Number(bytes || 0);
+  if (num >= 1024 * 1024) return `${(num / (1024 * 1024)).toFixed(2)} MB`;
+  if (num >= 1024) return `${Math.max(1, Math.round(num / 1024))} KB`;
+  return `${num} B`;
+}
+
+function clearSessionAndRedirect(navigate) {
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("facultyProfile");
+  localStorage.removeItem("studentProfile");
+  localStorage.removeItem("userProfile");
+  navigate("/login", { replace: true });
 }
 
 function FacultyMaterials() {
-  const [materialsList, setMaterialsList] = useState([]);
+  const navigate = useNavigate();
+
+  const [materials, setMaterials] = useState([]);
+  const [assignedCourses, setAssignedCourses] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeCategory, setActiveCategory] = useState("All");
+  const [error, setError] = useState("");
+  const [statusBanner, setStatusBanner] = useState({ type: "", text: "" });
+
+  const [selectedType, setSelectedType] = useState("All");
+  const [selectedCourseCode, setSelectedCourseCode] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Upload Modal State
   const [showUploadModal, setShowUploadModal] = useState(false);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [editingMaterial, setEditingMaterial] = useState(null);
-
-  // Upload Form State
   const [newTitle, setNewTitle] = useState("");
-  const [newCourse, setNewCourse] = useState("Advanced DBMS");
-  const [newType, setNewType] = useState("Lecture Notes");
-  const [newFormat, setNewFormat] = useState("PDF");
+  const [newCourseCode, setNewCourseCode] = useState("");
+  const [newType, setNewType] = useState(MATERIAL_TYPES[0]);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploadError, setUploadError] = useState("");
+  const [uploading, setUploading] = useState(false);
 
-  const categories = [
-    "All",
-    "Lecture Notes",
-    "PPT",
-    "Question Papers",
-    "Lab Manual",
-    "Syllabus",
-  ];
+  // Edit Modal State
+  const [editingItem, setEditingItem] = useState(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editType, setEditType] = useState(MATERIAL_TYPES[0]);
+  const [editError, setEditError] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
 
-  const fetchMaterials = () => {
-    setLoading(true);
-    fetch("http://localhost:5000/api/faculty/materials")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.materials)) {
-          setMaterialsList(data.materials);
-        }
-      })
-      .catch((err) => console.warn("Using fallback materials:", err))
-      .finally(() => setLoading(false));
-  };
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
 
-  useEffect(() => {
-    fetchMaterials();
-  }, []);
-
-  const filteredMaterials = materialsList.filter((m) => {
-    const matchesCategory = activeCategory === "All" || m.type === activeCategory;
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      (m.title && m.title.toLowerCase().includes(q)) ||
-      (m.course && m.course.toLowerCase().includes(q));
-    return matchesCategory && matchesSearch;
-  });
-
-  const handleUploadSubmit = async (e) => {
-    e.preventDefault();
-    if (!newTitle.trim()) {
-      alert("Please provide a title for the material.");
+  const fetchMaterialsAndCourses = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    const role = localStorage.getItem("userRole");
+    if (!token || (role && role !== "faculty")) {
+      clearSessionAndRedirect(navigate);
       return;
     }
 
+    setLoading(true);
+    setError("");
     try {
-      const res = await fetch("http://localhost:5000/api/faculty/materials", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: newTitle.trim(),
-          course: newCourse,
-          type: newType,
-          format: newFormat,
-        }),
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(data.message || "Study material published successfully!");
-        setShowUploadModal(false);
-        setNewTitle("");
-        fetchMaterials();
-      } else {
-        alert(data.message || "Failed to upload material");
+      const headers = { Authorization: `Bearer ${token}` };
+      const [matRes, optRes] = await Promise.all([
+        fetch(`${API_BASE_URL}/faculty/materials`, { headers }),
+        fetch(`${API_BASE_URL}/faculty/options`, { headers }),
+      ]);
+
+      if (
+        matRes.status === 401 ||
+        matRes.status === 403 ||
+        optRes.status === 401 ||
+        optRes.status === 403
+      ) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
+
+      const [matData, optData] = await Promise.all([
+        matRes.json(),
+        optRes.json(),
+      ]);
+
+      if (!matRes.ok || !matData.success) {
+        throw new Error(matData.message || "Unable to load study materials.");
+      }
+
+      const courseList =
+        optRes.ok && optData.success && Array.isArray(optData.courses)
+          ? optData.courses
+          : [];
+
+      setMaterials(Array.isArray(matData.materials) ? matData.materials : []);
+      setAssignedCourses(courseList);
+      setNewCourseCode((prev) => prev || courseList[0]?.code || "");
     } catch (err) {
-      alert("Error uploading material: " + err.message);
+      setError(err.message || "Failed to load materials from server.");
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    fetchMaterialsAndCourses();
+  }, [fetchMaterialsAndCourses]);
+
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (showUploadModal && !uploading) {
+        setShowUploadModal(false);
+      }
+      if (editingItem && !savingEdit) {
+        setEditingItem(null);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [showUploadModal, uploading, editingItem, savingEdit]);
+
+  const openUploadModal = () => {
+    setUploadError("");
+    setNewTitle("");
+    setNewType(MATERIAL_TYPES[0]);
+    setNewCourseCode(assignedCourses[0]?.code || "");
+    setSelectedFile(null);
+    setShowUploadModal(true);
+  };
+
+  const handleFileChange = (e) => {
+    const file = e.target.files?.[0] || null;
+    setUploadError("");
+    if (!file) {
+      setSelectedFile(null);
+      return;
+    }
+
+    const ext = getFileExtension(file.name);
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      setSelectedFile(null);
+      setUploadError(
+        "Unsupported file type. Allowed formats: PDF, PPT, PPTX, DOCX, XLSX, ZIP."
+      );
+      return;
+    }
+
+    if (file.size > MAX_MATERIAL_BYTES) {
+      setSelectedFile(null);
+      setUploadError("File exceeds the 20 MB size limit.");
+      return;
+    }
+
+    setSelectedFile(file);
+  };
+
+  const handleUploadSubmit = async (e) => {
+    e.preventDefault();
+    if (uploading) return;
+
+    const cleanTitle = newTitle.trim();
+    if (!cleanTitle) {
+      setUploadError("Please enter a material title.");
+      return;
+    }
+    if (!newCourseCode) {
+      setUploadError("Please select one of your assigned courses.");
+      return;
+    }
+    if (!selectedFile) {
+      setUploadError(
+        "Please select a file to upload (PDF, PPT, PPTX, DOCX, XLSX, ZIP — max 20 MB)."
+      );
+      return;
+    }
+
+    const ext = getFileExtension(selectedFile.name);
+    if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      setUploadError(
+        "Unsupported file type. Allowed formats: PDF, PPT, PPTX, DOCX, XLSX, ZIP."
+      );
+      return;
+    }
+    if (selectedFile.size > MAX_MATERIAL_BYTES) {
+      setUploadError("File exceeds the 20 MB size limit.");
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setUploading(true);
+    setUploadError("");
+    setStatusBanner({ type: "", text: "" });
+
+    try {
+      const formData = new FormData();
+      formData.append("title", cleanTitle);
+      formData.append("courseCode", newCourseCode);
+      formData.append("type", newType);
+      formData.append("materialFile", selectedFile);
+
+      const res = await fetch(`${API_BASE_URL}/faculty/materials`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        const errBody = await res.json().catch(() => ({}));
+        if (res.status === 401) {
+          clearSessionAndRedirect(navigate);
+          return;
+        }
+        throw new Error(errBody.message || "You are not authorized for this course.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to upload course material.");
+      }
+
+      setMaterials((prev) => [data.material, ...prev]);
+      setShowUploadModal(false);
+      setStatusBanner({
+        type: "success",
+        text: data.message || `"${data.material?.title || cleanTitle}" uploaded successfully.`,
+      });
+    } catch (err) {
+      setUploadError(err.message || "Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
     }
   };
 
-  const handleOpenEdit = (item) => {
-    setEditingMaterial({ ...item });
-    setShowEditModal(true);
-  };
+  const handleDownload = async (item) => {
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
 
-  const handleEditSubmit = async (e) => {
-    e.preventDefault();
-    if (!editingMaterial) return;
+    setDownloadingId(item.id);
+    setStatusBanner({ type: "", text: "" });
 
     try {
-      const id = editingMaterial.id || editingMaterial.materialId;
-      const res = await fetch(`http://localhost:5000/api/faculty/materials/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(editingMaterial),
-      });
-      const data = await res.json();
-      if (data.success) {
-        alert(data.message || "Study material updated successfully!");
-        setShowEditModal(false);
-        setEditingMaterial(null);
-        fetchMaterials();
-      } else {
-        alert(data.message || "Failed to update material");
+      const res = await fetch(
+        `${API_BASE_URL}/faculty/materials/${encodeURIComponent(item.id)}/download`,
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      if (res.status === 401) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
+
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}));
+        throw new Error(errJson.message || "Unable to download file.");
+      }
+
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = item.fileName || `${item.title || "material"}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
     } catch (err) {
-      alert("Error updating material: " + err.message);
+      setStatusBanner({
+        type: "error",
+        text: err.message || "Failed to download the requested file.",
+      });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const openEditModal = (item) => {
+    setEditingItem(item);
+    setEditTitle(item.title || "");
+    setEditType(item.type || MATERIAL_TYPES[0]);
+    setEditError("");
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingItem || savingEdit) return;
+
+    const cleanTitle = editTitle.trim();
+    if (!cleanTitle) {
+      setEditError("Material title cannot be empty.");
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError("");
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/faculty/materials/${encodeURIComponent(editingItem.id)}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            title: cleanTitle,
+            type: editType,
+          }),
+        }
+      );
+
+      if (res.status === 401) {
+        clearSessionAndRedirect(navigate);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Could not update material.");
+      }
+
+      setMaterials((prev) =>
+        prev.map((m) => (m.id === editingItem.id ? { ...m, ...data.material } : m))
+      );
+      setEditingItem(null);
+      setStatusBanner({
+        type: "success",
+        text: data.message || `"${cleanTitle}" updated successfully.`,
+      });
+    } catch (err) {
+      setEditError(err.message || "Failed to update material.");
+    } finally {
+      setSavingEdit(false);
     }
   };
 
   const handleDelete = async (item) => {
-    const id = item.id || item.materialId;
-    if (window.confirm(`Are you sure you want to remove "${item.title}"?`)) {
-      try {
-        const res = await fetch(`http://localhost:5000/api/faculty/materials/${id}`, {
+    if (deletingId) return;
+    if (
+      !window.confirm(
+        `Delete "${item.title}"? Students enrolled in ${item.courseCode || item.course} will no longer be able to download it.`
+      )
+    ) {
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setDeletingId(item.id);
+    setStatusBanner({ type: "", text: "" });
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/faculty/materials/${encodeURIComponent(item.id)}`,
+        {
           method: "DELETE",
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert(data.message || "Material deleted successfully!");
-          fetchMaterials();
-        } else {
-          alert(data.message || "Failed to delete material");
+          headers: { Authorization: `Bearer ${token}` },
         }
-      } catch (err) {
-        alert("Error deleting material: " + err.message);
+      );
+
+      if (res.status === 401) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Could not delete material.");
+      }
+
+      setMaterials((prev) => prev.filter((m) => m.id !== item.id));
+      setStatusBanner({
+        type: "success",
+        text: data.message || `"${item.title}" deleted successfully.`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: "error",
+        text: err.message || "Failed to delete material.",
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
 
+  const getFormatIcon = (format) => {
+    const fmt = String(format || "").toUpperCase();
+    if (fmt === "PPT" || fmt === "PPTX") return <Presentation size={20} />;
+    if (fmt === "XLSX" || fmt === "XLS") return <FileSpreadsheet size={20} />;
+    if (fmt === "ZIP") return <Archive size={20} />;
+    return <FileText size={20} />;
+  };
+
+  const getFormatModifier = (format) => {
+    const fmt = String(format || "").toUpperCase();
+    if (fmt === "PPT" || fmt === "PPTX") return "ppt";
+    if (fmt === "XLSX" || fmt === "XLS") return "xls";
+    if (fmt === "ZIP") return "zip";
+    if (fmt === "DOCX") return "doc";
+    return "pdf";
+  };
+
+  const typeChips = ["All", ...Array.from(new Set([...MATERIAL_TYPES, ...materials.map((m) => m.type).filter(Boolean)]))];
+
+  const filteredMaterials = materials.filter((item) => {
+    const matchesType = selectedType === "All" || item.type === selectedType;
+    const matchesCourse =
+      selectedCourseCode === "All" || item.courseCode === selectedCourseCode;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      (item.title || "").toLowerCase().includes(q) ||
+      (item.course || "").toLowerCase().includes(q) ||
+      (item.courseCode || "").toLowerCase().includes(q) ||
+      (item.fileName || "").toLowerCase().includes(q);
+    return matchesType && matchesCourse && matchesQuery;
+  });
+
+  if (loading) {
+    return (
+      <div className="fmtr-page">
+        <div className="fmtr-state" role="status">
+          <div className="fmtr-spinner" aria-hidden="true" />
+          <p>Loading your course materials...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="fmtr-page">
+        <div className="fmtr-state fmtr-state--error" role="alert">
+          <AlertCircle size={32} />
+          <h2>Unable to load materials</h2>
+          <p>{error}</p>
+          <button
+            type="button"
+            className="fmtr-btn fmtr-btn--primary"
+            onClick={fetchMaterialsAndCourses}
+          >
+            <RefreshCw size={15} />
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="faculty-materials">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div className="fmtr-page">
+      {/* HEADER */}
+      <header className="fmtr-header">
         <div>
-          <p className="page-tag">FACULTY PORTAL</p>
-          <h1>Study Materials & Question Bank</h1>
-          <span>Publish lecture notes, slide decks, GTU syllabus, and previous question papers.</span>
+          <p className="fmtr-kicker">Academic Resources</p>
+          <h1>Study Materials &amp; Notes</h1>
+          <p className="fmtr-subtitle">
+            Upload, organize, and share verified files with students enrolled in your assigned courses.
+          </p>
         </div>
 
         <button
           type="button"
-          className="upload-btn border-0"
-          onClick={() => setShowUploadModal(true)}
+          className="fmtr-btn fmtr-btn--primary"
+          onClick={openUploadModal}
+          disabled={assignedCourses.length === 0}
+          title={
+            assignedCourses.length === 0
+              ? "No courses assigned to your faculty account yet"
+              : "Upload a new material file"
+          }
         >
-          <Upload size={18} />
-          Upload New Material
+          <Upload size={16} />
+          Upload Material
         </button>
-      </div>
+      </header>
 
-      {/* Categories & Search Filter Bar */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mb-4 bg-white p-3 rounded-4 shadow-sm border">
-        <div className="d-flex gap-2 flex-wrap">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`btn btn-sm px-3 rounded-pill fw-semibold ${
-                activeCategory === cat ? "btn-primary" : "btn-outline-secondary"
-              }`}
-              onClick={() => setActiveCategory(cat)}
+      {statusBanner.text && (
+        <div
+          className={`fmtr-banner ${
+            statusBanner.type === "error" ? "fmtr-banner--error" : "fmtr-banner--success"
+          }`}
+          role={statusBanner.type === "error" ? "alert" : "status"}
+        >
+          {statusBanner.type === "error" ? (
+            <AlertCircle size={17} />
+          ) : (
+            <CheckCircle2 size={17} />
+          )}
+          <span>{statusBanner.text}</span>
+          <button
+            type="button"
+            className="fmtr-banner-close"
+            onClick={() => setStatusBanner({ type: "", text: "" })}
+            aria-label="Dismiss message"
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
+
+      {/* STATS STRIP */}
+      <section className="fmtr-stats-row" aria-label="Material summary">
+        <div className="fmtr-stat-card">
+          <span className="fmtr-stat-label">Total Uploaded Files</span>
+          <strong className="fmtr-stat-value">{materials.length}</strong>
+        </div>
+        <div className="fmtr-stat-card">
+          <span className="fmtr-stat-label">Assigned Courses</span>
+          <strong className="fmtr-stat-value">{assignedCourses.length}</strong>
+        </div>
+        <div className="fmtr-stat-card">
+          <span className="fmtr-stat-label">Showing Results</span>
+          <strong className="fmtr-stat-value">{filteredMaterials.length}</strong>
+        </div>
+      </section>
+
+      {/* FILTER BAR */}
+      <div className="fmtr-toolbar">
+        <div className="fmtr-controls-top">
+          <div className="fmtr-search-box">
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Search material title, course, or filename..."
+              aria-label="Search study materials"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+
+          <div className="fmtr-course-filter">
+            <label htmlFor="fmtr-course-select">Course:</label>
+            <select
+              id="fmtr-course-select"
+              value={selectedCourseCode}
+              onChange={(e) => setSelectedCourseCode(e.target.value)}
             >
-              {cat}
+              <option value="All">All Assigned Courses</option>
+              {assignedCourses.map((course) => (
+                <option key={course.code} value={course.code}>
+                  {course.code} — {course.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="fmtr-filter-chips" role="tablist" aria-label="Material categories">
+          {typeChips.map((typeName) => (
+            <button
+              key={typeName}
+              type="button"
+              className={`fmtr-chip ${selectedType === typeName ? "fmtr-chip--active" : ""}`}
+              onClick={() => setSelectedType(typeName)}
+            >
+              {typeName}
             </button>
           ))}
         </div>
-
-        <div className="d-flex align-items-center bg-light px-3 py-1 rounded-pill border w-100" style={{ maxWidth: 320 }}>
-          <Search size={15} className="text-muted me-2" />
-          <input
-            type="text"
-            className="border-0 bg-transparent small w-100"
-            style={{ outline: "none" }}
-            placeholder="Search material title or course..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
       </div>
 
-      {loading ? (
-        <div className="text-center py-5">
-          <div className="spinner-border text-primary" role="status"></div>
-          <p className="mt-2 text-muted fw-semibold">Loading academic materials...</p>
-        </div>
-      ) : filteredMaterials.length === 0 ? (
-        <div className="text-center py-5 bg-white rounded-4 border text-muted">
-          <BookOpen size={48} className="mb-2 opacity-50" />
-          <p className="fw-semibold mb-0">No study materials match your search.</p>
+      {/* MATERIALS GRID */}
+      {filteredMaterials.length === 0 ? (
+        <div className="fmtr-state">
+          <FolderOpen size={36} className="fmtr-muted-icon" />
+          <h2>
+            {materials.length === 0
+              ? "No study materials uploaded yet"
+              : "No materials match your filters"}
+          </h2>
+          <p>
+            {materials.length === 0
+              ? assignedCourses.length > 0
+                ? 'Click "Upload Material" to share notes, lab manuals, or question banks with your students.'
+                : "Courses allocated to your account will enable material uploads here."
+              : "Try clearing the search query or choosing another category/course."}
+          </p>
         </div>
       ) : (
-        <div className="materials-grid">
-          {filteredMaterials.map((item) => (
-            <div className="material-card" key={item.id || item.materialId}>
-              <div className="material-icon">{getIcon(item.format)}</div>
+        <div className="fmtr-grid">
+          {filteredMaterials.map((item) => {
+            const fmtMod = getFormatModifier(item.format);
+            const isDownloading = downloadingId === item.id;
+            const isDeleting = deletingId === item.id;
+            return (
+              <article className="fmtr-card" key={item.id}>
+                <div className="fmtr-card-top">
+                  <div className={`fmtr-format-badge fmtr-format--${fmtMod}`}>
+                    {getFormatIcon(item.format)}
+                    <span>{item.format || "FILE"}</span>
+                  </div>
+                  <span className="fmtr-type-pill">{item.type || "Course Material"}</span>
+                </div>
 
-              <h2>{item.title}</h2>
-              <p>{item.course}</p>
+                <h3 className="fmtr-card-title">{item.title}</h3>
+                <p className="fmtr-card-course">
+                  {item.courseCode ? `${item.courseCode} · ` : ""}
+                  {item.course}
+                </p>
 
-              <div className="d-flex justify-content-between align-items-center mb-2">
-                <span className="type">{item.type}</span>
-                <small className="text-muted">{item.size}</small>
-              </div>
+                <div className="fmtr-file-meta">
+                  <span className="fmtr-filename" title={item.fileName}>
+                    {item.fileName || "Attached file"}
+                  </span>
+                </div>
 
-              <small>Uploaded: {item.uploaded}</small>
+                <div className="fmtr-meta-row">
+                  <span>{item.size || "—"}</span>
+                  <span>Uploaded: {item.uploaded || "—"}</span>
+                </div>
 
-              <div className="material-buttons mt-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    downloadNoticeFile(
-                      item.title,
-                      item.type,
-                      `Official Academic Resource: ${item.title} for ${item.course}. Format: ${item.format || item.type}. File Size: ${item.size}.`
-                    )
-                  }
-                  title="Download File"
-                >
-                  <Download size={15} />
-                  Download
-                </button>
+                <div className="fmtr-card-actions">
+                  <button
+                    type="button"
+                    className="fmtr-btn fmtr-btn--secondary fmtr-btn--grow"
+                    onClick={() => handleDownload(item)}
+                    disabled={isDownloading || isDeleting}
+                  >
+                    <Download size={15} />
+                    {isDownloading ? "Downloading..." : "Download"}
+                  </button>
 
-                <button
-                  type="button"
-                  className="edit-mat-btn"
-                  onClick={() => handleOpenEdit(item)}
-                  title="Edit Material Details"
-                >
-                  <Edit size={15} />
-                  Edit
-                </button>
+                  <button
+                    type="button"
+                    className="fmtr-icon-btn"
+                    title="Edit details"
+                    aria-label={`Edit ${item.title}`}
+                    onClick={() => openEditModal(item)}
+                    disabled={isDeleting}
+                  >
+                    <Edit3 size={16} />
+                  </button>
 
-                <button
-                  type="button"
-                  className="delete-btn"
-                  onClick={() => handleDelete(item)}
-                  title="Remove Material"
-                >
-                  <Trash2 size={15} />
-                  Delete
-                </button>
-              </div>
-            </div>
-          ))}
+                  <button
+                    type="button"
+                    className="fmtr-icon-btn fmtr-icon-btn--danger"
+                    title="Delete material"
+                    aria-label={`Delete ${item.title}`}
+                    onClick={() => handleDelete(item)}
+                    disabled={isDeleting}
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
 
       {/* UPLOAD MATERIAL MODAL */}
       {showUploadModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 540 }}>
-            <div className="profile-modal-header">
-              <h2>Upload Academic Material</h2>
-              <button className="close-btn" onClick={() => setShowUploadModal(false)}>
-                <X size={20} />
+        <div
+          className="fmtr-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fmtr-upload-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !uploading) {
+              setShowUploadModal(false);
+            }
+          }}
+        >
+          <div className="fmtr-modal">
+            <div className="fmtr-modal-header">
+              <div>
+                <h2 id="fmtr-upload-title">Upload Study Material</h2>
+                <p>Format and file size are automatically verified from your selected file.</p>
+              </div>
+              <button
+                type="button"
+                className="fmtr-close-btn"
+                onClick={() => !uploading && setShowUploadModal(false)}
+                aria-label="Close upload dialog"
+              >
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleUploadSubmit} className="p-4">
-              <div className="mb-3">
-                <label className="form-label fw-bold small">Material Document Title</label>
+            <form onSubmit={handleUploadSubmit} className="fmtr-modal-body">
+              {uploadError && (
+                <div className="fmtr-banner fmtr-banner--error" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{uploadError}</span>
+                </div>
+              )}
+
+              <div className="fmtr-field">
+                <label htmlFor="fmtr-up-title">Material Title</label>
                 <input
+                  id="fmtr-up-title"
                   type="text"
-                  className="form-control"
-                  placeholder="e.g. Unit 3: Transaction ACID Properties & WAL"
+                  placeholder="e.g. Unit 3: Normalization & B+ Trees Notes"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   required
                 />
               </div>
 
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Associated Subject</label>
-                  <select
-                    className="form-select"
-                    value={newCourse}
-                    onChange={(e) => setNewCourse(e.target.value)}
-                  >
-                    <option>Advanced DBMS</option>
-                    <option>Web Application Development</option>
-                    <option>Computer Graphics</option>
-                    <option>Information Technology</option>
-                    <option>Computer Engineering</option>
-                  </select>
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Material Category</label>
-                  <select
-                    className="form-select"
-                    value={newType}
-                    onChange={(e) => setNewType(e.target.value)}
-                  >
-                    <option>Lecture Notes</option>
-                    <option>PPT</option>
-                    <option>Question Papers</option>
-                    <option>Lab Manual</option>
-                    <option>Syllabus</option>
-                  </select>
-                </div>
+              <div className="fmtr-field">
+                <label htmlFor="fmtr-up-course">Assigned Course</label>
+                <select
+                  id="fmtr-up-course"
+                  value={newCourseCode}
+                  onChange={(e) => setNewCourseCode(e.target.value)}
+                  required
+                >
+                  {assignedCourses.length === 0 ? (
+                    <option value="">No assigned courses available</option>
+                  ) : (
+                    assignedCourses.map((course) => (
+                      <option key={course.code} value={course.code}>
+                        {course.code} — {course.name}
+                      </option>
+                    ))
+                  )}
+                </select>
               </div>
 
-              <div className="row g-3 mb-4">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">File Format</label>
-                  <select
-                    className="form-select"
-                    value={newFormat}
-                    onChange={(e) => setNewFormat(e.target.value)}
-                  >
-                    <option>PDF</option>
-                    <option>PPT</option>
-                    <option>XLS</option>
-                  </select>
-                </div>
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Select File</label>
-                  <input type="file" className="form-control" />
-                </div>
+              <div className="fmtr-field">
+                <label htmlFor="fmtr-up-type">Material Category</label>
+                <select
+                  id="fmtr-up-type"
+                  value={newType}
+                  onChange={(e) => setNewType(e.target.value)}
+                >
+                  {MATERIAL_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <div className="d-flex justify-content-end gap-2">
+              <div className="fmtr-field">
+                <label htmlFor="fmtr-up-file">
+                  Select File (PDF, PPT, PPTX, DOCX, XLSX, ZIP — max 20 MB)
+                </label>
+                <input
+                  id="fmtr-up-file"
+                  type="file"
+                  accept=".pdf,.ppt,.pptx,.docx,.xlsx,.zip"
+                  onChange={handleFileChange}
+                />
+                {selectedFile && (
+                  <p className="fmtr-file-selected">
+                    Selected: <strong>{selectedFile.name}</strong> (
+                    {formatBytesPreview(selectedFile.size)})
+                  </p>
+                )}
+              </div>
+
+              <div className="fmtr-modal-footer">
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="fmtr-btn fmtr-btn--secondary"
                   onClick={() => setShowUploadModal(false)}
+                  disabled={uploading}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary fw-bold px-4">
-                  Publish Material
+                <button
+                  type="submit"
+                  className="fmtr-btn fmtr-btn--primary"
+                  disabled={uploading || assignedCourses.length === 0}
+                >
+                  {uploading ? "Uploading..." : "Upload File"}
                 </button>
               </div>
             </form>
@@ -364,80 +826,94 @@ function FacultyMaterials() {
         </div>
       )}
 
-      {/* EDIT MATERIAL MODAL */}
-      {showEditModal && editingMaterial && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 540 }}>
-            <div className="profile-modal-header">
-              <h2>Edit Material: {editingMaterial.title}</h2>
-              <button className="close-btn" onClick={() => setShowEditModal(false)}>
-                <X size={20} />
+      {/* EDIT MATERIAL METADATA MODAL */}
+      {editingItem && (
+        <div
+          className="fmtr-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fmtr-edit-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !savingEdit) {
+              setEditingItem(null);
+            }
+          }}
+        >
+          <div className="fmtr-modal">
+            <div className="fmtr-modal-header">
+              <div>
+                <h2 id="fmtr-edit-title">Edit Material Details</h2>
+                <p>
+                  {editingItem.courseCode} · {editingItem.format} ({editingItem.size})
+                </p>
+              </div>
+              <button
+                type="button"
+                className="fmtr-close-btn"
+                onClick={() => !savingEdit && setEditingItem(null)}
+                aria-label="Close edit dialog"
+              >
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="p-4">
-              <div className="mb-3">
-                <label className="form-label fw-bold small">Material Document Title</label>
+            <form onSubmit={handleSaveEdit} className="fmtr-modal-body">
+              {editError && (
+                <div className="fmtr-banner fmtr-banner--error" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div className="fmtr-field">
+                <label htmlFor="fmtr-ed-title">Material Title</label>
                 <input
+                  id="fmtr-ed-title"
                   type="text"
-                  className="form-control"
-                  value={editingMaterial.title}
-                  onChange={(e) => setEditingMaterial({ ...editingMaterial, title: e.target.value })}
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
                   required
                 />
               </div>
 
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Associated Subject</label>
-                  <input
-                    type="text"
-                    className="form-control"
-                    value={editingMaterial.course}
-                    onChange={(e) => setEditingMaterial({ ...editingMaterial, course: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Category</label>
-                  <select
-                    className="form-select"
-                    value={editingMaterial.type}
-                    onChange={(e) => setEditingMaterial({ ...editingMaterial, type: e.target.value })}
-                  >
-                    <option>Lecture Notes</option>
-                    <option>PPT</option>
-                    <option>Question Papers</option>
-                    <option>Lab Manual</option>
-                    <option>Syllabus</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="mb-4">
-                <label className="form-label fw-bold small">File Format</label>
+              <div className="fmtr-field">
+                <label htmlFor="fmtr-ed-type">Material Category</label>
                 <select
-                  className="form-select"
-                  value={editingMaterial.format || "PDF"}
-                  onChange={(e) => setEditingMaterial({ ...editingMaterial, format: e.target.value })}
+                  id="fmtr-ed-type"
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value)}
                 >
-                  <option>PDF</option>
-                  <option>PPT</option>
-                  <option>XLS</option>
+                  {MATERIAL_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
                 </select>
               </div>
 
-              <div className="d-flex justify-content-end gap-2">
+              <div className="fmtr-readonly-box">
+                <span>Attached File:</span>
+                <strong>
+                  {editingItem.fileName || "Uploaded file"} ({editingItem.format} ·{" "}
+                  {editingItem.size})
+                </strong>
+              </div>
+
+              <div className="fmtr-modal-footer">
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowEditModal(false)}
+                  className="fmtr-btn fmtr-btn--secondary"
+                  onClick={() => setEditingItem(null)}
+                  disabled={savingEdit}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary fw-bold px-4">
-                  Save Changes
+                <button
+                  type="submit"
+                  className="fmtr-btn fmtr-btn--primary"
+                  disabled={savingEdit}
+                >
+                  {savingEdit ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>

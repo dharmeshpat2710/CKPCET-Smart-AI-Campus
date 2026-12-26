@@ -1,475 +1,568 @@
-import { useState, useEffect } from "react";
-import "./Notices.css";
+import { useState, useEffect, useCallback, useRef, useId } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Bell,
   CalendarDays,
   Download,
   Megaphone,
   AlertCircle,
-  FileText,
   Search,
   Building,
   Eye,
   X,
   Star,
   Printer,
-  ShieldCheck,
-  Sparkles,
-  Award,
   GraduationCap,
-  Pin,
+  RefreshCw,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadNoticeFile } from "../../utils/downloadHelper";
+import "./Notices.css";
 
-const initialNotices = [
-  {
-    id: 1,
-    refNo: "GTU/EXAM/W26/4102",
-    title: "GTU Mid-Semester Examination Schedule & Guidelines Released",
-    description: "The Gujarat Technological University (GTU) mid-semester theoretical and practical examinations for B.E. Semester 5 (Information Technology) will commence from 20th August 2026. Hall tickets and seating allotments will be distributed through the IT department coordinator.",
-    category: "Examination",
-    department: "Information Technology",
-    date: "20 July 2026",
-    deadline: "Starts 20 Aug 2026",
-    priority: "High",
-    isImportant: true,
-    isUrgent: true,
-    isStarred: true,
-  },
-  {
-    id: 2,
-    refNo: "CKPCET/ACC/2026/089",
-    title: "Semester 5 Tuition Fee Payment Deadline Extended",
-    description: "Students who have not yet completed their Semester 5 tuition fee payment are notified that the last date without late penalty is extended till 10th August 2026. Payments can be completed online via the student portal with instant digitized receipts.",
-    category: "Fees",
-    department: "Accounts & Finance",
-    date: "18 July 2026",
-    deadline: "Due 10 Aug 2026",
-    priority: "Medium",
-    isImportant: false,
-    isUrgent: false,
-    isStarred: false,
-  },
-  {
-    id: 3,
-    refNo: "CKPCET/IT/WS/2026/14",
-    title: "3-Day Hands-on Workshop: Full-Stack Web & Gemini AI Integration",
-    description: "Hands-on technical workshop on React 19, Node.js REST APIs, and Gemini AI SDK integration organized jointly by the IT and Computer Engineering departments. Hands-on certificates will be awarded.",
-    category: "Department",
-    department: "Information Technology",
-    date: "15 July 2026",
-    deadline: "Reg. Closes 12 Aug",
-    priority: "Medium",
-    isImportant: false,
-    isUrgent: false,
-    isStarred: false,
-  },
-  {
-    id: 4,
-    refNo: "CKPCET/TNP/2026/054",
-    title: "TCS & Infosys Campus Placement Drive 2026 (Batch 2027)",
-    description: "Pre-placement training and recruitment orientation for eligible B.E. Semester 5 & 7 students (Min 6.5 CPI with zero active backlogs). Mandatory technical aptitude and coding simulation on Saturday in Computer Lab 2.",
-    category: "Placement",
-    department: "Training & Placement Cell",
-    date: "12 July 2026",
-    deadline: "Drive Date: 22 Jul",
-    priority: "High",
-    isImportant: true,
-    isUrgent: false,
-    isStarred: true,
-  },
-  {
-    id: 5,
-    refNo: "CKPCET/LIB/2026/021",
-    title: "Central Digital Library Extended Reading Room Timings",
-    description: "To assist students preparing for upcoming mid-semester examinations, the central library and digital resource reading hall will remain open until 9:00 PM on all working days including Saturdays with high-speed Wi-Fi.",
-    category: "General",
-    department: "Central Library",
-    date: "08 July 2026",
-    deadline: "Active Till Exams",
-    priority: "Low",
-    isImportant: false,
-    isUrgent: false,
-    isStarred: false,
-  },
-  {
-    id: 6,
-    refNo: "GTU/SCH/2026/911",
-    title: "Government Scholarship (MYSY & Digital Gujarat) Portal Open",
-    description: "Eligible engineering students (SEBC, SC, ST, EWS, and MYSY applicants) must submit their verified scholarship renewal and fresh applications before 31st August 2026 along with income certificates.",
-    category: "Fees",
-    department: "Student Welfare Cell",
-    date: "05 July 2026",
-    deadline: "Last Date: 31 Aug",
-    priority: "Medium",
-    isImportant: false,
-    isUrgent: false,
-    isStarred: false,
-  },
+const BASE_CATEGORIES = [
+  "All",
+  "Examination",
+  "Department",
+  "Placement",
+  "Fees",
+  "General",
+  "Bookmarked",
 ];
 
 function Notices() {
-  const [notices, setNotices] = useState(initialNotices);
+  const navigate = useNavigate();
+  const dialogRef = useRef(null);
+  const dialogTitleId = useId();
+
+  const [notices, setNotices] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [bookmarkError, setBookmarkError] = useState("");
+
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedNotice, setSelectedNotice] = useState(null);
 
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  const fetchNotices = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+
+    if (!token || !storedUser || storedUser.role !== "student") {
+      handleUnauthorized();
+      return;
+    }
+
+    setLoading(true);
+    setLoadError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/student/notices`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected response from campus server.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load student notices.");
+      }
+
+      setNotices(Array.isArray(data.notices) ? data.notices : []);
+    } catch (err) {
+      setLoadError(err.message || "Unable to connect to campus server.");
+      setNotices([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [handleUnauthorized]);
+
   useEffect(() => {
-    fetch("http://localhost:5000/api/notices?role=student")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.notices)) {
-          const normalized = data.notices.map((n, idx) => ({
-            id: n.noticeId || n.id || idx + 1,
-            title: n.title,
-            category: n.category || "General",
-            department: n.department || "General Administration",
-            date: n.date || "August 2026",
-            refNo: n.refNo || `GTU/CIRC/2026/${4000 + idx}`,
-            description: n.description,
-            isImportant: n.priority === "High",
-            isUrgent: Boolean(n.isUrgent),
-            isStarred: false,
-          }));
-          setNotices(normalized);
-        }
-      })
-      .catch((err) => console.warn("Using fallback student notices:", err));
-  }, []);
+    fetchNotices();
+  }, [fetchNotices]);
 
-  const categories = [
-    "All",
-    "Examination",
-    "Department",
-    "Placement",
-    "Fees",
-    "General",
-    "⭐ Bookmarked",
-  ];
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (selectedNotice && !dialog.open) {
+      dialog.showModal();
+    } else if (!selectedNotice && dialog.open) {
+      dialog.close();
+    }
+  }, [selectedNotice]);
 
-  const handleToggleStar = (e, id) => {
+  const handleToggleStar = async (e, noticeId) => {
     e.stopPropagation();
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    setBookmarkError("");
+    const prevSnapshot = notices;
+
+    // Optimistic update, reverted if server fails
     setNotices((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, isStarred: !n.isStarred } : n))
+      prev.map((n) =>
+        n.id === noticeId ? { ...n, isStarred: !n.isStarred } : n
+      )
     );
+
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/student/notices/${encodeURIComponent(noticeId)}/bookmark`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Could not update bookmark.");
+      }
+
+      setNotices((prev) =>
+        prev.map((n) =>
+          n.id === noticeId ? { ...n, isStarred: Boolean(data.isStarred) } : n
+        )
+      );
+    } catch (err) {
+      setNotices(prevSnapshot);
+      setBookmarkError(err.message || "Failed to save bookmark.");
+    }
   };
 
+  if (loading) {
+    return (
+      <div className="sp-page snot-page">
+        <div className="sp-state" role="status" aria-live="polite">
+          <div className="sp-spinner" aria-hidden="true" />
+          <h2>Loading notices</h2>
+          <p>Retrieving campus circulars and your saved bookmarks...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="sp-page snot-page">
+        <div className="sp-state sp-state--error" role="alert">
+          <AlertCircle size={32} className="sp-state-icon--error" />
+          <h2>Could not load notices</h2>
+          <p>{loadError}</p>
+          <button
+            type="button"
+            className="sp-btn sp-btn--primary"
+            onClick={fetchNotices}
+          >
+            <RefreshCw size={16} />
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const highPriorityCount = notices.filter(
+    (n) => n.priority === "High"
+  ).length;
+  const examCount = notices.filter((n) => n.category === "Examination").length;
+  const bookmarkedCount = notices.filter((n) => n.isStarred).length;
+  const featuredNotice =
+    notices.find((n) => n.priority === "High" || n.isUrgent) || notices[0];
+
+  const q = searchQuery.trim().toLowerCase();
   const filteredNotices = notices.filter((notice) => {
     const matchesCategory =
       selectedCategory === "All"
         ? true
-        : selectedCategory === "⭐ Bookmarked"
-        ? notice.isStarred
-        : notice.category.toLowerCase() === selectedCategory.toLowerCase();
+        : selectedCategory === "Bookmarked"
+          ? notice.isStarred
+          : String(notice.category || "").toLowerCase() ===
+            selectedCategory.toLowerCase();
 
-    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      notice.title.toLowerCase().includes(q) ||
-      notice.description.toLowerCase().includes(q) ||
-      notice.refNo.toLowerCase().includes(q) ||
-      notice.department.toLowerCase().includes(q);
+      !q ||
+      String(notice.title || "").toLowerCase().includes(q) ||
+      String(notice.description || "").toLowerCase().includes(q) ||
+      String(notice.refNo || "").toLowerCase().includes(q) ||
+      String(notice.department || "").toLowerCase().includes(q);
 
     return matchesCategory && matchesSearch;
   });
 
-  const featuredNotice = notices.find((n) => n.isUrgent) || notices[0];
-
   return (
-    <div className="notices-page">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div className="sp-page snot-page">
+      <header className="sp-header snot-no-print">
         <div>
-          <p className="page-tag">STUDENT PORTAL</p>
-          <h1>Official Circulars & Notice Bulletin</h1>
-          <p>Verified notifications from CKPCET and Gujarat Technological University (GTU).</p>
+          <p className="sp-kicker">STUDENT PORTAL</p>
+          <h1>Circulars &amp; Notice Bulletin</h1>
+          <p className="sp-subtitle">
+            Academic notices and campus announcements from CKPCET and GTU.
+          </p>
         </div>
 
-        <div className="d-flex align-items-center gap-2">
-          <span className="badge bg-primary px-3 py-2 rounded-pill">
-            <Megaphone size={14} className="me-1 d-inline" /> {notices.length} Active Circulars
-          </span>
-        </div>
-      </div>
+        <span className="snot-active-pill">
+          <Megaphone size={15} aria-hidden="true" />
+          {notices.length} Active Circulars
+        </span>
+      </header>
 
-      {/* STATS OVERVIEW CARDS */}
-      <div className="notice-stats-grid">
-        <div className="notice-stat-card blue">
-          <div className="notice-stat-icon">
-            <Megaphone size={24} />
+      {bookmarkError && (
+        <div className="sp-alert sp-alert--error snot-no-print" role="alert">
+          <AlertCircle size={18} />
+          <span>{bookmarkError}</span>
+        </div>
+      )}
+
+      {/* Stats Grid */}
+      <section className="snot-stats-grid snot-no-print">
+        <article className="sp-card snot-stat-card snot-stat-card--blue">
+          <div className="snot-stat-icon">
+            <Megaphone size={22} aria-hidden="true" />
           </div>
-          <div className="notice-stat-info">
+          <div>
             <h3>{notices.length}</h3>
             <p>Total Circulars</p>
           </div>
-        </div>
+        </article>
 
-        <div className="notice-stat-card red">
-          <div className="notice-stat-icon">
-            <AlertCircle size={24} />
+        <article className="sp-card snot-stat-card snot-stat-card--red">
+          <div className="snot-stat-icon">
+            <AlertCircle size={22} aria-hidden="true" />
           </div>
-          <div className="notice-stat-info">
-            <h3>{notices.filter((n) => n.priority === "High").length}</h3>
-            <p>Urgent / Priority</p>
+          <div>
+            <h3>{highPriorityCount}</h3>
+            <p>High Priority</p>
           </div>
-        </div>
+        </article>
 
-        <div className="notice-stat-card green">
-          <div className="notice-stat-icon">
-            <GraduationCap size={24} />
+        <article className="sp-card snot-stat-card snot-stat-card--green">
+          <div className="snot-stat-icon">
+            <GraduationCap size={22} aria-hidden="true" />
           </div>
-          <div className="notice-stat-info">
-            <h3>{notices.filter((n) => n.category === "Examination").length}</h3>
-            <p>GTU Exam Notices</p>
+          <div>
+            <h3>{examCount}</h3>
+            <p>Exam Notices</p>
           </div>
-        </div>
+        </article>
 
-        <div className="notice-stat-card purple">
-          <div className="notice-stat-icon">
-            <Star size={24} />
+        <article className="sp-card snot-stat-card snot-stat-card--amber">
+          <div className="snot-stat-icon">
+            <Star size={22} aria-hidden="true" />
           </div>
-          <div className="notice-stat-info">
-            <h3>{notices.filter((n) => n.isStarred).length}</h3>
+          <div>
+            <h3>{bookmarkedCount}</h3>
             <p>Bookmarked</p>
           </div>
+        </article>
+      </section>
+
+      {notices.length === 0 ? (
+        <div className="sp-state">
+          <Bell size={32} className="sp-state-icon--muted" />
+          <h2>No notices available</h2>
+          <p>There are no active student notices right now.</p>
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Featured Urgent Banner */}
+          {featuredNotice && (
+            <section className="snot-featured-banner snot-no-print">
+              <div className="snot-featured-left">
+                <span className="snot-urgent-badge">
+                  <AlertCircle size={13} aria-hidden="true" />
+                  {featuredNotice.priority === "High"
+                    ? "HIGH PRIORITY"
+                    : "FEATURED NOTICE"}
+                </span>
+                <h2>{featuredNotice.title}</h2>
+                <p>{featuredNotice.description}</p>
+              </div>
 
-      {/* FEATURED URGENT NOTICE BANNER */}
-      {featuredNotice && (
-        <div className="featured-notice-banner">
-          <div className="featured-notice-left">
-            <div className="featured-notice-icon-box">
-              <span className="featured-pulse-badge">
-                <AlertCircle size={13} /> URGENT NOTICE
-              </span>
-              <h3>{featuredNotice.title}</h3>
-              <p>{featuredNotice.description}</p>
-            </div>
-          </div>
+              <div className="snot-featured-actions">
+                <button
+                  type="button"
+                  className="sp-btn sp-btn--light"
+                  onClick={() => setSelectedNotice(featuredNotice)}
+                >
+                  <Eye size={16} />
+                  View Circular
+                </button>
 
-          <div className="featured-notice-actions">
-            <button
-              type="button"
-              className="featured-view-btn"
-              onClick={() => setSelectedNotice(featuredNotice)}
-            >
-              <Eye size={15} /> View Circular
-            </button>
+                <button
+                  type="button"
+                  className="sp-btn sp-btn--secondary"
+                  onClick={() =>
+                    downloadNoticeFile(
+                      featuredNotice.title,
+                      featuredNotice.category,
+                      featuredNotice.description,
+                      featuredNotice.refNo,
+                      featuredNotice.date
+                    )
+                  }
+                >
+                  <Download size={16} />
+                  Download
+                </button>
+              </div>
+            </section>
+          )}
 
-            <button
-              type="button"
-              className="featured-download-btn"
-              onClick={() =>
-                downloadNoticeFile(
-                  featuredNotice.title,
-                  featuredNotice.category,
-                  featuredNotice.description
-                )
-              }
-            >
-              <Download size={15} /> Download PDF
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* SEARCH AND CATEGORY FILTER TOOLBAR */}
-      <div className="notice-toolbar">
-        <div className="row g-3 align-items-center">
-          <div className="col-lg-6">
-            <div className="notice-search-box">
-              <Search size={18} className="text-muted flex-shrink-0" />
+          {/* Search & Category Filter */}
+          <section className="sp-card snot-toolbar snot-no-print">
+            <div className="snot-search-box">
+              <Search size={18} aria-hidden="true" />
               <input
-                type="text"
-                placeholder="Search circulars by keyword, GTU ref code, department..."
+                type="search"
+                placeholder="Search circulars by title, ref code, or department..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search student notices"
               />
             </div>
-          </div>
 
-          <div className="col-lg-6">
-            <div className="notice-filter-pills justify-content-lg-end">
-              {categories.map((cat) => (
+            <div className="snot-filter-pills">
+              {BASE_CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
-                  className={selectedCategory === cat ? "active" : ""}
+                  className={`sp-btn sp-btn--sm ${
+                    selectedCategory === cat
+                      ? "sp-btn--primary"
+                      : "sp-btn--ghost"
+                  }`}
                   onClick={() => setSelectedCategory(cat)}
                 >
-                  {cat}
+                  {cat === "Bookmarked" ? "★ Bookmarked" : cat}
                 </button>
               ))}
             </div>
-          </div>
-        </div>
-      </div>
+          </section>
 
-      {/* NOTICES LIST GRID */}
-      <div className="notices-grid-modern">
-        {filteredNotices.length > 0 ? (
-          filteredNotices.map((notice) => (
-            <div
-              key={notice.id}
-              className={`modern-notice-card ${notice.isUrgent ? "urgent" : ""} ${
-                notice.isStarred ? "starred" : ""
-              }`}
-            >
-              <div>
-                <div className="notice-card-top">
-                  <span
-                    className={`notice-category-badge badge-${notice.category.toLowerCase()}`}
-                  >
-                    {notice.category}
-                  </span>
+          {/* Notices Grid */}
+          <section className="snot-grid snot-no-print">
+            {filteredNotices.length > 0 ? (
+              filteredNotices.map((notice) => (
+                <article
+                  key={notice.id}
+                  className={`sp-card snot-card${
+                    notice.priority === "High" ? " snot-card--high" : ""
+                  }${notice.isStarred ? " snot-card--starred" : ""}`}
+                >
+                  <div className="snot-card-top">
+                    <span className="snot-category-badge">
+                      {notice.category}
+                    </span>
 
-                  <button
-                    type="button"
-                    className={`notice-star-btn ${notice.isStarred ? "active" : ""}`}
-                    onClick={(e) => handleToggleStar(e, notice.id)}
-                    title={notice.isStarred ? "Remove Bookmark" : "Bookmark Notice"}
-                  >
-                    <Star
-                      size={18}
-                      fill={notice.isStarred ? "#f59e0b" : "none"}
-                    />
-                  </button>
-                </div>
+                    <button
+                      type="button"
+                      className={`snot-star-btn${
+                        notice.isStarred ? " snot-star-btn--active" : ""
+                      }`}
+                      onClick={(e) => handleToggleStar(e, notice.id)}
+                      aria-label={
+                        notice.isStarred ? "Remove bookmark" : "Bookmark notice"
+                      }
+                    >
+                      <Star
+                        size={18}
+                        fill={notice.isStarred ? "#f59e0b" : "none"}
+                      />
+                    </button>
+                  </div>
 
-                <span className="notice-ref-code">REF: {notice.refNo}</span>
-                <h2>{notice.title}</h2>
-                <p>{notice.description}</p>
+                  <span className="snot-ref-code">REF: {notice.refNo}</span>
+                  <h3>{notice.title}</h3>
+                  <p className="snot-desc">{notice.description}</p>
+
+                  <div className="snot-card-meta">
+                    <span>
+                      <Building size={14} aria-hidden="true" />
+                      <strong>{notice.department}</strong>
+                    </span>
+
+                    <span>
+                      <CalendarDays size={14} aria-hidden="true" />
+                      {notice.date}
+                    </span>
+                  </div>
+
+                  <div className="snot-card-actions">
+                    <button
+                      type="button"
+                      className="sp-btn sp-btn--primary sp-btn--sm snot-read-btn"
+                      onClick={() => setSelectedNotice(notice)}
+                    >
+                      <Eye size={15} />
+                      Read Circular
+                    </button>
+
+                    <button
+                      type="button"
+                      className="sp-btn sp-btn--secondary sp-btn--sm"
+                      onClick={() =>
+                        downloadNoticeFile(
+                          notice.title,
+                          notice.category,
+                          notice.description,
+                          notice.refNo,
+                          notice.date
+                        )
+                      }
+                    >
+                      <Download size={15} />
+                      Download
+                    </button>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <div className="sp-state snot-empty-span">
+                <Bell size={32} className="sp-state-icon--muted" />
+                <h2>No notices match your filter</h2>
+                <p>Try selecting another category or clearing your search.</p>
               </div>
+            )}
+          </section>
+        </>
+      )}
 
-              <div>
-                <div className="notice-card-meta">
-                  <span className="notice-meta-item">
-                    <Building size={14} className="text-primary" />
-                    <strong>{notice.department}</strong>
-                  </span>
-
-                  <span className="notice-meta-item">
-                    <CalendarDays size={14} className="text-muted" />
-                    {notice.date}
-                  </span>
-                </div>
-
-                <div className="notice-card-actions">
-                  <button
-                    type="button"
-                    className="btn-view-notice"
-                    onClick={() => setSelectedNotice(notice)}
-                  >
-                    <Eye size={15} /> Read Circular
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn-download-notice"
-                    onClick={() =>
-                      downloadNoticeFile(
-                        notice.title,
-                        notice.category,
-                        notice.description
-                      )
-                    }
-                    title="Download Official PDF"
-                  >
-                    <Download size={15} /> PDF
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))
-        ) : (
-          <div className="text-center py-5 bg-white rounded-4 border w-100" style={{ gridColumn: "1 / -1" }}>
-            <Bell size={42} className="text-muted mb-2" />
-            <h4 className="text-muted fw-bold">No notices match your filter</h4>
-            <p className="text-secondary small">Try selecting another category or clearing your search term.</p>
-          </div>
-        )}
-      </div>
-
-      {/* OFFICIAL GTU / CKPCET CIRCULAR MODAL */}
-      {selectedNotice && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="circular-modal-card">
-            {/* Modal Header & Close Button */}
-            <div className="d-flex justify-content-between align-items-center px-4 pt-3">
-              <span className="badge bg-light text-dark border">
-                Official Campus Bulletin
+      {/* Circular Detail Dialog */}
+      <dialog
+        ref={dialogRef}
+        className="snot-dialog"
+        aria-labelledby={dialogTitleId}
+        onCancel={(e) => {
+          e.preventDefault();
+          setSelectedNotice(null);
+        }}
+      >
+        {selectedNotice && (
+          <div className="snot-dialog-inner">
+            <div className="snot-dialog-header snot-no-print">
+              <span className="snot-category-badge">
+                {selectedNotice.category} Notice
               </span>
               <button
-                className="btn btn-sm btn-outline-secondary rounded-circle"
+                type="button"
+                className="snot-close-btn"
+                aria-label="Close notice modal"
                 onClick={() => setSelectedNotice(null)}
               >
-                <X size={18} />
+                <X size={20} />
               </button>
             </div>
 
-            {/* University & College Letterhead */}
-            <div className="circular-letterhead">
-              <h6>Gujarat Technological University (GTU Code: 009)</h6>
-              <h3>C.K. Pithawala College of Engineering & Technology, Surat</h3>
-              <p>Dumas Road, Opposite Surat Airport, Surat – 395007, Gujarat</p>
-            </div>
-
-            {/* Circular Body */}
-            <div className="circular-body">
-              <div className="circular-meta-grid">
-                <div><strong>Ref Number:</strong> <code>{selectedNotice.refNo}</code></div>
-                <div><strong>Category:</strong> {selectedNotice.category}</div>
-                <div><strong>Issuing Authority:</strong> {selectedNotice.department}</div>
-                <div><strong>Date of Dispatch:</strong> {selectedNotice.date}</div>
-              </div>
-
-              <h4 className="fw-bold text-navy mb-3" style={{ fontSize: "1.15rem" }}>
-                {selectedNotice.title}
-              </h4>
-
-              <div className="circular-content-text">
-                <p>{selectedNotice.description}</p>
-                <p>
-                  All concerned students, faculty advisors, and departmental heads are requested to take note of the deadlines and adhere strictly to the schedule. For any clarifications, contact the department coordinator during college working hours.
+            <div className="snot-print-area">
+              <div className="snot-letterhead">
+                <p className="snot-letterhead-uni">
+                  Gujarat Technological University (Code: 009)
+                </p>
+                <h2>
+                  C.K. Pithawala College of Engineering &amp; Technology, Surat
+                </h2>
+                <p className="snot-letterhead-sub">
+                  Dumas Road, Opposite Surat Airport, Surat – 395007, Gujarat
                 </p>
               </div>
 
-              <div className="circular-auth-box">
+              <div className="snot-circular-meta">
                 <div>
-                  <div className="circular-seal-badge">
-                    <ShieldCheck size={16} /> Digitally Authorized Bulletin
-                  </div>
-                  <div className="small text-muted mt-1">CKPCET Administrative Desk</div>
+                  <strong>Ref Number:</strong> <code>{selectedNotice.refNo}</code>
                 </div>
-
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={() => window.print()}
-                  >
-                    <Printer size={15} className="me-1 d-inline" /> Print
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-primary btn-sm"
-                    onClick={() => {
-                      downloadNoticeFile(
-                        selectedNotice.title,
-                        selectedNotice.category,
-                        selectedNotice.description
-                      );
-                      setSelectedNotice(null);
-                    }}
-                  >
-                    <Download size={15} className="me-1 d-inline" /> Download PDF
-                  </button>
+                <div>
+                  <strong>Category:</strong> {selectedNotice.category}
+                </div>
+                <div>
+                  <strong>Department:</strong> {selectedNotice.department}
+                </div>
+                <div>
+                  <strong>Date:</strong> {selectedNotice.date}
                 </div>
               </div>
+
+              <h1 id={dialogTitleId} className="snot-circular-title">
+                {selectedNotice.title}
+              </h1>
+
+              <p className="snot-circular-content">
+                {selectedNotice.description}
+              </p>
+            </div>
+
+            <div className="snot-dialog-actions snot-no-print">
+              {selectedNotice.attachmentUrl && (
+                <a
+                  href={`${API_BASE_URL.replace(/\/api\/?$/, "")}${selectedNotice.attachmentUrl}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="sp-btn sp-btn--secondary"
+                >
+                  <Download size={15} />
+                  Open PDF Attachment
+                </a>
+              )}
+              <button
+                type="button"
+                className="sp-btn sp-btn--ghost"
+                onClick={() => window.print()}
+              >
+                <Printer size={15} />
+                Print
+              </button>
+
+              <button
+                type="button"
+                className="sp-btn sp-btn--primary"
+                onClick={() =>
+                  downloadNoticeFile(
+                    selectedNotice.title,
+                    selectedNotice.category,
+                    selectedNotice.description,
+                    selectedNotice.refNo,
+                    selectedNotice.date
+                  )
+                }
+              >
+                <Download size={15} />
+                Download
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </dialog>
     </div>
   );
 }

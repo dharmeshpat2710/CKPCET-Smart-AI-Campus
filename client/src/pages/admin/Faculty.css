@@ -1,234 +1,530 @@
-.faculty-page {
-  padding: 30px;
-  background: #f8fafc;
-  min-height: 100vh;
-  box-sizing: border-box;
+.afac-page {
+  padding: 12px 0 32px;
+  max-width: 1360px;
+  margin: 0 auto;
 }
 
-.faculty-page .page-header {
-  margin-bottom: 28px;
-}
-
-.faculty-page .page-header h1 {
-  font-size: 2.1rem;
-  font-weight: 800;
-  color: #0f2f60;
-  letter-spacing: -0.02em;
-  margin: 0 0 6px;
-}
-
-.faculty-page .page-header span {
-  color: #64748b;
-  font-size: 0.96rem;
-}
-
-/* ================= STATS GRID ================= */
-.faculty-page .stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+.afac-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
   gap: 16px;
-  margin-bottom: 25px;
+  margin-bottom: 22px;
 }
 
-.faculty-page .stat-card {
-  background: #ffffff;
-  padding: 20px 22px;
-  border-radius: 18px;
-  border: 1px solid #e4ebf5;
-  box-shadow: 0 4px 16px rgba(15, 47, 96, 0.04);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.faculty-page .stat-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 8px 24px rgba(15, 47, 96, 0.08);
-}
-
-.faculty-page .stat-card h2 {
-  font-size: 1.8rem;
-  font-weight: 800;
-  color: #0f2f60;
+.afac-kicker {
   margin: 0 0 4px;
+  color: #0b3c7a;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
 
-.faculty-page .stat-card span {
+.afac-header h1 {
+  margin: 0 0 4px;
+  font-size: clamp(1.65rem, 2.5vw, 2.15rem);
+  font-weight: 800;
+  color: #0f2b5c;
+  letter-spacing: -0.02em;
+}
+
+.afac-subtitle {
+  margin: 0;
   color: #64748b;
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: 0.94rem;
 }
 
-.faculty-page .stat-card.blue { border-left: 5px solid #0b3c7a; }
-.faculty-page .stat-card.green { border-left: 5px solid #16a34a; }
-.faculty-page .stat-card.orange { border-left: 5px solid #f59e0b; }
-.faculty-page .stat-card.purple { border-left: 5px solid #9333ea; }
+.afac-header-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 
-/* ================= SEARCH & TOOLBAR ================= */
-.faculty-page .search-box {
+.afac-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border-radius: 10px;
+  padding: 10px 15px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+
+.afac-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.afac-btn--primary {
+  background: linear-gradient(135deg, #0b3c7a, #2563eb);
+  color: #ffffff;
+}
+
+.afac-btn--outline {
+  background: #ffffff;
+  color: #0b3c7a;
+  border-color: #cbd5e1;
+}
+
+.afac-btn--outline:hover:not(:disabled) {
+  background: #eff6ff;
+  border-color: #93c5fd;
+}
+
+.afac-banner {
   display: flex;
   align-items: center;
   gap: 10px;
-  background: #f8fafc;
-  border: 1.5px solid #dce5f0;
-  border-radius: 50px;
-  padding: 8px 18px;
-  transition: all 0.2s ease;
+  padding: 12px 16px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
-.faculty-page .search-box:focus-within {
-  border-color: #0b3c7a;
-  background: #ffffff;
-  box-shadow: 0 0 0 3px rgba(11, 60, 122, 0.1);
+.afac-banner--success {
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
 }
 
-.faculty-page .search-box input {
-  border: none;
+.afac-banner--error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #991b1b;
+}
+
+.afac-banner-close {
+  margin-left: auto;
   background: transparent;
-  outline: none;
-  width: 100%;
-  font-size: 0.92rem;
-  color: #1e293b;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 4px;
 }
 
-.faculty-page .add-btn {
-  background: #0b3c7a;
-  color: #ffffff;
-  padding: 10px 22px;
-  border: none;
-  border-radius: 50px;
-  font-weight: 750;
-  font-size: 0.88rem;
-  display: inline-flex;
+.afac-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.afac-stat-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.afac-stat-label {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+
+.afac-stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #0f2b5c;
+}
+
+.afac-stat-value--green {
+  color: #059669;
+}
+
+.afac-stat-value--amber {
+  color: #d97706;
+}
+
+.afac-toolbar {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.afac-search-box {
+  display: flex;
   align-items: center;
   gap: 8px;
-  cursor: pointer;
-  transition: all 0.2s ease;
+  flex: 1;
+  min-width: 240px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 9px 12px;
+  color: #64748b;
 }
 
-.faculty-page .add-btn:hover {
-  background: #145aaa;
-  transform: translateY(-2px);
-}
-
-/* ================= TABLE CARD ================= */
-.faculty-page .table-card {
-  background: #ffffff;
-  border-radius: 20px;
-  border: 1px solid #e4ebf5;
-  box-shadow: 0 4px 20px rgba(15, 47, 96, 0.05);
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+.afac-search-box input {
+  border: none;
+  background: transparent;
   width: 100%;
-  margin-bottom: 25px;
+  outline: none;
+  font-size: 0.9rem;
+  color: #0f172a;
 }
 
-.faculty-page table {
+.afac-filters {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.afac-filters select {
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  font-size: 0.88rem;
+  color: #0f172a;
+}
+
+.afac-table-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+.afac-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.afac-table {
   width: 100%;
   border-collapse: collapse;
-  white-space: nowrap;
+  min-width: 860px;
 }
 
-.faculty-page th {
+.afac-table th {
   background: #f8fafc;
-  padding: 14px 18px;
-  font-size: 0.82rem;
+  padding: 13px 16px;
+  text-align: left;
+  font-size: 0.78rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: #475569;
-  border-bottom: 1.5px solid #e2e8f0;
-  text-align: left;
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.faculty-page td {
-  padding: 16px 18px;
+.afac-table td {
+  padding: 14px 16px;
   border-bottom: 1px solid #f1f5f9;
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: #334155;
   vertical-align: middle;
 }
 
-.faculty-page tbody tr {
-  transition: background 0.15s ease;
+.afac-table tbody tr:hover {
+  background: #f8fbff;
 }
 
-.faculty-page tbody tr:hover {
-  background: #fbfdff;
+.afac-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0b3c7a;
 }
 
-.faculty-page .status {
-  padding: 4px 12px;
-  border-radius: 50px;
+.afac-name {
+  color: #0f2b5c;
+  display: block;
+}
+
+.afac-sub {
   font-size: 0.78rem;
-  font-weight: 750;
-  display: inline-block;
+  color: #1d4ed8;
+  font-weight: 600;
 }
 
-.faculty-page .status.active {
+.afac-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #f1f5f9;
+  color: #334155;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.77rem;
+  font-weight: 600;
+}
+
+.afac-muted {
+  color: #94a3b8;
+}
+
+.afac-contact-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.79rem;
+  color: #475569;
+}
+
+.afac-status-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+}
+
+.afac-status--active {
   background: #dcfce7;
   color: #15803d;
 }
 
-.faculty-page .status.inactive,
-.faculty-page .status.on\ leave,
-.faculty-page .status.relieved {
+.afac-status--leave {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.afac-status--inactive {
   background: #fee2e2;
   color: #dc2626;
 }
 
-/* ================= ACTION BUTTONS ================= */
-.faculty-page .action-buttons {
+.afac-actions {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.faculty-page .edit-btn,
-.faculty-page .delete-btn {
-  width: 36px;
-  height: 36px;
+.afac-icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.afac-icon-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.afac-icon-btn--edit {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.afac-icon-btn--deactivate {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #b45309;
+}
+
+.afac-icon-btn--activate {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
+  color: #059669;
+}
+
+.afac-state {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 16px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.afac-state--error {
+  border-style: solid;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.afac-state h2 {
+  margin: 0;
+  font-size: 1.18rem;
+  color: #0f2b5c;
+}
+
+.afac-state p {
+  margin: 0;
+  color: #64748b;
+}
+
+.afac-muted-icon {
+  color: #94a3b8;
+}
+
+.afac-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid #dbeafe;
+  border-top-color: #0b3c7a;
+  border-radius: 50%;
+  animation: afacSpin 0.8s linear infinite;
+}
+
+@keyframes afacSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* MODAL */
+.afac-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.56);
   display: flex;
   align-items: center;
   justify-content: center;
-  border: none;
-  border-radius: 10px;
+  padding: 16px;
+  z-index: 1050;
+}
+
+.afac-modal {
+  background: #ffffff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 590px;
+  max-height: 90vh;
+  overflow-y: auto;
+  box-shadow: 0 22px 48px rgba(15, 23, 42, 0.25);
+}
+
+.afac-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 22px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.afac-modal-header h2 {
+  margin: 0 0 2px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: #0f2b5c;
+}
+
+.afac-modal-header p {
+  margin: 0;
+  font-size: 0.83rem;
+  color: #64748b;
+}
+
+.afac-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #475569;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
-  transition: all 0.2s ease;
-  padding: 0;
 }
 
-.faculty-page .edit-btn {
-  background: #2563eb;
-  color: #ffffff;
-  border: 1px solid #1d4ed8;
-  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+.afac-modal-body {
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.faculty-page .edit-btn svg {
-  color: #ffffff;
-  stroke: #ffffff;
-  stroke-width: 2.2;
+.afac-info-note {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0b3c7a;
 }
 
-.faculty-page .edit-btn:hover {
-  background: #1d4ed8;
-  color: #ffffff;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(29, 78, 216, 0.35);
+.afac-field-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 
-.faculty-page .delete-btn {
-  background: #fee2e2;
-  color: #dc2626;
+.afac-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.faculty-page .delete-btn:hover {
-  background: #dc2626;
-  color: #ffffff;
-  transform: translateY(-2px);
+.afac-field label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #334155;
 }
 
-@media (max-width: 768px) {
-  .faculty-page {
-    padding: 18px;
+.afac-field input,
+.afac-field select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  font-size: 0.89rem;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.afac-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+}
+
+@media (max-width: 900px) {
+  .afac-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .afac-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .afac-field-row {
+    grid-template-columns: 1fr;
+  }
+
+  .afac-modal-footer {
+    flex-direction: column-reverse;
+  }
+
+  .afac-modal-footer .afac-btn {
+    width: 100%;
   }
 }

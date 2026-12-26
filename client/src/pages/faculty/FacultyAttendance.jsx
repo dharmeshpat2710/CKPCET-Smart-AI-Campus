@@ -1,70 +1,266 @@
-import "./FacultyAttendance.css";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  CalendarCheck,
   Save,
   CheckCheck,
   Users,
   CheckCircle2,
   Download,
   Search,
-  Filter,
   AlertTriangle,
+  AlertCircle,
+  RefreshCw,
   RotateCcw,
   XCircle,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadBlob } from "../../utils/downloadHelper";
+import "./FacultyAttendance.css";
+
+function getLocalIsoDate(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function FacultyAttendance() {
-  const [department, setDepartment] = useState("Information Technology");
-  const [semester, setSemester] = useState("Semester 5");
-  const [subject, setSubject] = useState("Advanced DBMS (3150710)");
-  const [date, setDate] = useState(new Date().toISOString().split("T")[0]);
+  const navigate = useNavigate();
+  const todayLocal = getLocalIsoDate();
+
+  const [facultyInfo, setFacultyInfo] = useState({ name: "", department: "" });
+  const [courseOptions, setCourseOptions] = useState([]);
+  const [semesterOptions, setSemesterOptions] = useState([]);
+  const [departmentOptions, setDepartmentOptions] = useState([]);
+
+  const [selectedDepartment, setSelectedDepartment] = useState("All");
+  const [selectedSemesterId, setSelectedSemesterId] = useState("All");
+  const [selectedCourseCode, setSelectedCourseCode] = useState("");
+  const [date, setDate] = useState(todayLocal);
+  const [maxDate, setMaxDate] = useState(todayLocal);
   const [searchStudent, setSearchStudent] = useState("");
+
   const [students, setStudents] = useState([]);
   const [attendance, setAttendance] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [saveSuccess, setSaveSuccess] = useState(false);
+  const [alreadyRecorded, setAlreadyRecorded] = useState(false);
+
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [optionsError, setOptionsError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [rosterError, setRosterError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [saveMessage, setSaveMessage] = useState("");
   const [saving, setSaving] = useState(false);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  // Fetch student roster & attendance from backend
-  const fetchRoster = () => {
-    setLoading(true);
-    setSaveSuccess(false);
-    const params = new URLSearchParams({
-      department,
-      semester,
-      subject,
-      date,
-    });
+  const rosterRequestRef = useRef(0);
 
-    fetch(`http://localhost:5000/api/faculty/attendance?${params.toString()}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.roster)) {
-          setStudents(data.roster);
-          const attMap = {};
-          data.roster.forEach((st) => {
-            attMap[st.roll] = st.status || "Present";
-          });
-          setAttendance(attMap);
-        }
-      })
-      .catch((err) => console.warn("Using fallback attendance roster:", err))
-      .finally(() => setLoading(false));
-  };
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("faculty_profile");
+    navigate("/login", { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
-    fetchRoster();
-  }, [department, semester, subject, date]);
+    const onBeforeUnload = (e) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedChanges]);
 
-  const handleAttendance = (roll, status) => {
+  const loadOptions = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+
+    if (!token || !storedUser || storedUser.role !== "faculty") {
+      handleUnauthorized();
+      return;
+    }
+
+    setOptionsLoading(true);
+    setOptionsError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/faculty/options`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load faculty course options.");
+      }
+
+      const courses = Array.isArray(data.courses) ? data.courses : [];
+      setFacultyInfo(data.faculty || { name: "", department: "" });
+      setCourseOptions(courses);
+      setSemesterOptions(Array.isArray(data.semesters) ? data.semesters : []);
+      setDepartmentOptions(Array.isArray(data.departments) ? data.departments : []);
+
+      if (data.todayLocalDate) {
+        setMaxDate(data.todayLocalDate);
+        setDate((prev) => (prev > data.todayLocalDate ? data.todayLocalDate : prev));
+      }
+
+      setSelectedCourseCode((prev) => {
+        if (prev && courses.some((c) => c.id === prev)) return prev;
+        return courses[0]?.id || "";
+      });
+    } catch (err) {
+      setOptionsError(err.message || "Unable to connect to campus server.");
+    } finally {
+      setOptionsLoading(false);
+    }
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
+
+  const visibleCourses = courseOptions.filter((c) => {
+    const deptOk =
+      selectedDepartment === "All" || c.department === selectedDepartment;
+    const semOk =
+      selectedSemesterId === "All" || String(c.semesterNumber) === String(selectedSemesterId);
+    return deptOk && semOk;
+  });
+
+  useEffect(() => {
+    if (visibleCourses.length === 0) {
+      setSelectedCourseCode("");
+      return;
+    }
+    if (!visibleCourses.some((c) => c.id === selectedCourseCode)) {
+      setSelectedCourseCode(visibleCourses[0].id);
+    }
+  }, [selectedDepartment, selectedSemesterId, courseOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchRoster = useCallback(async () => {
+    if (!selectedCourseCode) {
+      setStudents([]);
+      setAttendance({});
+      setAlreadyRecorded(false);
+      setRosterError("");
+      setLoading(false);
+      return;
+    }
+
+    if (date > maxDate) {
+      setStudents([]);
+      setAttendance({});
+      setRosterError("Attendance cannot be viewed or marked for future dates.");
+      setLoading(false);
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    const reqId = rosterRequestRef.current + 1;
+    rosterRequestRef.current = reqId;
+
+    setLoading(true);
+    setRosterError("");
+    setActionError("");
+    setSaveMessage("");
+    setStudents([]);
+    setAttendance({});
+    setHasUnsavedChanges(false);
+
+    try {
+      const params = new URLSearchParams({
+        courseCode: selectedCourseCode,
+        date,
+      });
+
+      const res = await fetch(`${API_BASE_URL}/faculty/attendance?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (reqId !== rosterRequestRef.current) return;
+
+      if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
+          handleUnauthorized();
+          return;
+        }
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Access denied for this course.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success || !Array.isArray(data.roster)) {
+        throw new Error(data?.message || "Failed to load student roster.");
+      }
+
+      setStudents(data.roster);
+      setAlreadyRecorded(Boolean(data.alreadyRecorded));
+      const attMap = {};
+      data.roster.forEach((st) => {
+        attMap[st.roll] = st.status || "Present";
+      });
+      setAttendance(attMap);
+      setHasUnsavedChanges(false);
+    } catch (err) {
+      if (reqId !== rosterRequestRef.current) return;
+      setStudents([]);
+      setAttendance({});
+      setRosterError(err.message || "Could not load attendance roster.");
+    } finally {
+      if (reqId === rosterRequestRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [selectedCourseCode, date, maxDate, handleUnauthorized]);
+
+  useEffect(() => {
+    if (!optionsLoading && !optionsError) {
+      fetchRoster();
+    }
+  }, [fetchRoster, optionsLoading, optionsError]);
+
+  const confirmFilterChange = (applyChange) => {
+    if (
+      hasUnsavedChanges &&
+      !window.confirm("You have unsaved attendance changes. Discard changes and switch filter?")
+    ) {
+      return;
+    }
+    applyChange();
+  };
+
+  const handleAttendanceToggle = (roll, status) => {
     setAttendance((prev) => ({
       ...prev,
       [roll]: status,
     }));
-    setSaveSuccess(false);
+    setHasUnsavedChanges(true);
+    setSaveMessage("");
+    setActionError("");
   };
 
   const markAllPresent = () => {
@@ -73,306 +269,513 @@ function FacultyAttendance() {
       updated[s.roll] = "Present";
     });
     setAttendance(updated);
-    setSaveSuccess(false);
+    setHasUnsavedChanges(true);
+    setSaveMessage("");
+    setActionError("");
   };
 
   const markAllAbsent = () => {
+    if (
+      !window.confirm(
+        `Are you sure you want to mark all ${students.length} students Absent for ${date}?`
+      )
+    ) {
+      return;
+    }
     const updated = {};
     students.forEach((s) => {
       updated[s.roll] = "Absent";
     });
     setAttendance(updated);
-    setSaveSuccess(false);
+    setHasUnsavedChanges(true);
+    setSaveMessage("");
+    setActionError("");
   };
 
   const handleSave = async () => {
+    if (loading || rosterError || saving || students.length === 0) return;
+
+    if (date > maxDate) {
+      setActionError("Attendance cannot be saved for future dates.");
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
     setSaving(true);
+    setActionError("");
+    setSaveMessage("");
+
     try {
-      const res = await fetch("http://localhost:5000/api/faculty/attendance", {
+      const res = await fetch(`${API_BASE_URL}/faculty/attendance`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          department,
-          semester,
-          subject,
+          courseCode: selectedCourseCode,
           date,
           attendance,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setSaveMessage(data.message || `Recorded attendance for ${students.length} students on ${date}.`);
-        setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 5000);
-      } else {
-        alert(data.message || "Failed to save attendance.");
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to save attendance.");
+      }
+
+      setHasUnsavedChanges(false);
+      setAlreadyRecorded(true);
+      setSaveMessage(data.message || "Attendance saved successfully.");
+      setTimeout(() => setSaveMessage(""), 5000);
     } catch (err) {
-      alert("Error saving attendance: " + err.message);
+      setActionError(err.message || "Error saving attendance.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleResetSession = async () => {
-    if (window.confirm(`Are you sure you want to clear/reset all attendance entries for ${subject} on ${date}?`)) {
-      try {
-        const params = new URLSearchParams({ subject, date });
-        const res = await fetch(`http://localhost:5000/api/faculty/attendance?${params.toString()}`, {
-          method: "DELETE",
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert(data.message || "Session attendance cleared.");
-          fetchRoster();
-        } else {
-          alert(data.message || "Failed to clear session.");
-        }
-      } catch (err) {
-        alert("Error resetting session: " + err.message);
+    if (!selectedCourseCode || loading || saving) return;
+    if (
+      !window.confirm(
+        `Are you sure you want to reset recorded attendance for ${selectedCourseCode} on ${date}?`
+      )
+    ) {
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    setActionError("");
+    setSaveMessage("");
+
+    try {
+      const params = new URLSearchParams({ courseCode: selectedCourseCode, date });
+      const res = await fetch(`${API_BASE_URL}/faculty/attendance?${params.toString()}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to clear session.");
+      }
+
+      setHasUnsavedChanges(false);
+      await fetchRoster();
+      setSaveMessage(data.message || "Session attendance cleared.");
+    } catch (err) {
+      setActionError(err.message || "Error resetting attendance session.");
     }
   };
 
-  const handleExportAttendance = () => {
-    const html = `<!DOCTYPE html><html><head><title>GTU Daily Attendance Register</title><style>body{font-family:sans-serif;padding:30px;line-height:1.6;}table{width:100%;border-collapse:collapse;margin-top:15px;}th,td{border:1px solid #ccc;padding:8px;text-align:left;}th{background:#0f3460;color:#fff;}h2,h3{color:#0f3460;margin:4px 0;}</style></head><body><h2>C.K. Pithawala College of Engineering & Technology</h2><h3>Classroom Attendance Register — ${department}</h3><p><strong>Subject:</strong> ${subject} | <strong>Semester:</strong> ${semester} | <strong>Date:</strong> ${date}</p><p><strong>Faculty:</strong> Prof. Suhani Chauhan (Asst. Professor IT)</p><table><thead><tr><th>Enrollment</th><th>Student Name</th><th>Daily Status</th><th>Term Attendance</th><th>GTU 75% Standing</th></tr></thead><tbody>${students.map(s => {
-      const isPres = attendance[s.roll] === "Present";
-      const pct = Math.round(((s.attended + (isPres ? 1 : 0)) / (s.totalHeld + 1)) * 100);
-      return `<tr><td>${s.roll}</td><td>${s.name}</td><td><strong>${attendance[s.roll] || "Present"}</strong></td><td>${pct}%</td><td>${pct >= 75 ? "Compliant" : "Detention Warning (<75%)"}</td></tr>`;
-    }).join('')}</tbody></table></body></html>`;
-    downloadBlob(`GTU_Attendance_${subject.slice(0, 8)}_${date}.html`, html);
+  const selectedCourseObj = courseOptions.find((c) => c.id === selectedCourseCode);
+
+  const handleDownloadReport = () => {
+    if (!selectedCourseObj) return;
+    const courseLabel = `${selectedCourseObj.name} (${selectedCourseObj.code})`;
+    const deptLabel = selectedCourseObj.department || facultyInfo.department || "Department";
+    const semLabel = selectedCourseObj.semesterLabel || "";
+    const facLabel = facultyInfo.name || "Faculty";
+
+    const rowsHtml = students
+      .map((s) => {
+        const status = attendance[s.roll] === "Absent" ? "Absent" : "Present";
+        const effectiveHeld = (Number(s.priorHeld) || 0) + 1;
+        const effectiveAttended =
+          (Number(s.priorAttended) || 0) + (status === "Present" ? 1 : 0);
+        const pct = Math.round((effectiveAttended / effectiveHeld) * 100);
+        const standing = pct >= 75 ? "Good Standing" : "Below 75%";
+
+        return `<tr>
+          <td>${escapeHtml(s.roll)}</td>
+          <td>${escapeHtml(s.name)}</td>
+          <td><strong>${escapeHtml(status)}</strong></td>
+          <td>${pct}% (${effectiveAttended}/${effectiveHeld})</td>
+          <td>${escapeHtml(standing)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Attendance Report - ${escapeHtml(selectedCourseObj.code)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; line-height: 1.6; color: #0f172a; }
+    h2, h3 { color: #0b3c7a; margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #0b3c7a; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <h2>C.K. Pithawala College of Engineering &amp; Technology</h2>
+  <h3>Classroom Attendance Report — ${escapeHtml(deptLabel)}</h3>
+  <p><strong>Course:</strong> ${escapeHtml(courseLabel)} | <strong>${escapeHtml(semLabel)}</strong> | <strong>Date:</strong> ${escapeHtml(date)}</p>
+  <p><strong>Faculty:</strong> ${escapeHtml(facLabel)}</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Enrollment</th>
+        <th>Student Name</th>
+        <th>Session Status</th>
+        <th>Course Attendance</th>
+        <th>75% Standing</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const safeCode = String(selectedCourseObj.code || "course").replace(/[^a-zA-Z0-9_-]/g, "_");
+    downloadBlob(`Attendance_Report_${safeCode}_${date}.html`, html);
   };
 
   const filteredStudents = students.filter(
     (s) =>
-      (s.name && s.name.toLowerCase().includes(searchStudent.toLowerCase())) ||
-      (s.roll && s.roll.includes(searchStudent))
+      String(s.name || "").toLowerCase().includes(searchStudent.toLowerCase()) ||
+      String(s.roll || "").includes(searchStudent)
   );
 
   const presentCount = Object.values(attendance).filter((s) => s === "Present").length;
   const absentCount = students.length - presentCount;
+  const isSaveDisabled = loading || Boolean(rosterError) || saving || students.length === 0;
 
-  return (
-    <div className="faculty-attendance">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-        <div>
-          <p className="page-tag">FACULTY PORTAL</p>
-          <h1>Classroom Attendance Management</h1>
-          <span>Mark, verify, and synchronize daily lecture and laboratory attendance with GTU records.</span>
+  if (optionsLoading) {
+    return (
+      <div className="fatt-page">
+        <div className="fatt-state" role="status" aria-live="polite">
+          <div className="fatt-spinner" aria-hidden="true" />
+          <h2>Loading Attendance Register</h2>
+          <p>Retrieving your assigned courses and semesters...</p>
         </div>
+      </div>
+    );
+  }
 
-        <div className="d-flex gap-2 flex-wrap">
-          <button
-            type="button"
-            className="btn btn-outline-success rounded-pill px-3 fw-bold"
-            onClick={handleExportAttendance}
-          >
-            <Download size={16} className="me-1 d-inline" /> Export Register PDF
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-primary rounded-pill px-3 fw-bold"
-            onClick={markAllPresent}
-          >
-            <CheckCheck size={16} className="me-1 d-inline" /> Mark All Present
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-secondary rounded-pill px-3 fw-bold"
-            onClick={markAllAbsent}
-          >
-            <XCircle size={16} className="me-1 d-inline" /> Mark All Absent
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-danger rounded-pill px-3 fw-bold"
-            onClick={handleResetSession}
-            title="Clear and reset attendance for this lecture session"
-          >
-            <RotateCcw size={16} className="me-1 d-inline" /> Reset Session
+  if (optionsError) {
+    return (
+      <div className="fatt-page">
+        <div className="fatt-state fatt-state--error" role="alert">
+          <AlertCircle size={32} className="fatt-state-icon--error" />
+          <h2>Could not load attendance options</h2>
+          <p>{optionsError}</p>
+          <button type="button" className="fatt-btn fatt-btn--primary" onClick={loadOptions}>
+            <RefreshCw size={16} />
+            Try Again
           </button>
         </div>
       </div>
+    );
+  }
 
-      {saveSuccess && (
-        <div className="alert alert-success d-flex align-items-center mb-4 shadow-sm">
-          <CheckCircle2 size={24} className="me-2 flex-shrink-0 text-success" />
-          <div>
-            <strong>Attendance Recorded & Synchronized!</strong>
-            <div className="small">
-              {saveMessage || `Recorded ${presentCount} Present and ${absentCount} Absent for ${subject} on ${date}.`}
-            </div>
-          </div>
+  return (
+    <div className="fatt-page">
+      <header className="fatt-header">
+        <div>
+          <p className="fatt-kicker">FACULTY PORTAL</p>
+          <h1>Classroom Attendance Register</h1>
+          <p className="fatt-subtitle">
+            Mark and update lecture attendance for your assigned courses.
+          </p>
+        </div>
+
+        <div className="fatt-header-actions">
+          <button
+            type="button"
+            className="fatt-btn fatt-btn--secondary"
+            onClick={handleDownloadReport}
+            disabled={students.length === 0 || loading}
+          >
+            <Download size={16} aria-hidden="true" />
+            <span>Download Report</span>
+          </button>
+
+          <button
+            type="button"
+            className="fatt-btn fatt-btn--secondary"
+            onClick={markAllPresent}
+            disabled={students.length === 0 || loading}
+          >
+            <CheckCheck size={16} aria-hidden="true" />
+            <span>Mark All Present</span>
+          </button>
+
+          <button
+            type="button"
+            className="fatt-btn fatt-btn--secondary"
+            onClick={markAllAbsent}
+            disabled={students.length === 0 || loading}
+          >
+            <XCircle size={16} aria-hidden="true" />
+            <span>Mark All Absent</span>
+          </button>
+
+          <button
+            type="button"
+            className="fatt-btn fatt-btn--danger"
+            onClick={handleResetSession}
+            disabled={!selectedCourseCode || loading || saving}
+          >
+            <RotateCcw size={16} aria-hidden="true" />
+            <span>Reset Session</span>
+          </button>
+        </div>
+      </header>
+
+      {saveMessage && (
+        <div className="fatt-banner fatt-banner--success" role="status">
+          <CheckCircle2 size={18} />
+          <span>{saveMessage}</span>
         </div>
       )}
 
-      <div className="attendance-card">
-        {/* FILTERS AND COURSE SELECTORS */}
-        <div className="row g-3 mb-4 p-3 bg-light rounded-4 border">
-          <div className="col-md-3">
-            <label className="form-label fw-bold small">Department</label>
+      {actionError && (
+        <div className="fatt-banner fatt-banner--error" role="alert">
+          <AlertCircle size={18} />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {hasUnsavedChanges && (
+        <div className="fatt-banner fatt-banner--warn" role="status">
+          <AlertTriangle size={18} />
+          <span>You have unsaved attendance changes for {date}. Click Save Attendance to persist them.</span>
+        </div>
+      )}
+
+      <div className="fatt-card">
+        {/* FILTERS */}
+        <div className="fatt-filters">
+          <div className="fatt-field">
+            <label htmlFor="fatt-dept">Department</label>
             <select
-              className="form-select form-select-sm"
-              value={department}
-              onChange={(e) => setDepartment(e.target.value)}
+              id="fatt-dept"
+              value={selectedDepartment}
+              onChange={(e) => {
+                const val = e.target.value;
+                confirmFilterChange(() => setSelectedDepartment(val));
+              }}
             >
-              <option>Information Technology</option>
-              <option>Computer Engineering</option>
-              <option>Artificial Intelligence & ML</option>
-              <option>Mechanical Engineering</option>
-              <option>Civil Engineering</option>
+              <option value="All">All Departments</option>
+              {departmentOptions.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="col-md-2">
-            <label className="form-label fw-bold small">Semester</label>
+          <div className="fatt-field">
+            <label htmlFor="fatt-sem">Semester</label>
             <select
-              className="form-select form-select-sm"
-              value={semester}
-              onChange={(e) => setSemester(e.target.value)}
+              id="fatt-sem"
+              value={selectedSemesterId}
+              onChange={(e) => {
+                const val = e.target.value;
+                confirmFilterChange(() => setSelectedSemesterId(val));
+              }}
             >
-              <option>Semester 3</option>
-              <option>Semester 5</option>
-              <option>Semester 7</option>
-              <option>Semester 1</option>
+              <option value="All">All Semesters</option>
+              {semesterOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="col-md-4">
-            <label className="form-label fw-bold small">Subject / GTU Code</label>
+          <div className="fatt-field fatt-field--wide">
+            <label htmlFor="fatt-course">Assigned Course</label>
             <select
-              className="form-select form-select-sm"
-              value={subject}
-              onChange={(e) => setSubject(e.target.value)}
+              id="fatt-course"
+              value={selectedCourseCode}
+              onChange={(e) => {
+                const val = e.target.value;
+                confirmFilterChange(() => setSelectedCourseCode(val));
+              }}
             >
-              <option>Advanced DBMS (3150710)</option>
-              <option>Web Application Development (3150711)</option>
-              <option>Computer Graphics (3150709)</option>
-              <option>Information & Network Security (3170701)</option>
-              <option>Analysis and Design of Algorithms (3140708)</option>
+              {visibleCourses.length === 0 ? (
+                <option value="">No assigned courses match filter</option>
+              ) : (
+                visibleCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.code})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
-          <div className="col-md-3">
-            <label className="form-label fw-bold small">Lecture Date</label>
+          <div className="fatt-field">
+            <label htmlFor="fatt-date">Lecture Date</label>
             <input
+              id="fatt-date"
               type="date"
-              className="form-control form-control-sm"
+              max={maxDate}
               value={date}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val && val > maxDate) {
+                  setActionError("Future dates cannot be selected for attendance.");
+                  return;
+                }
+                confirmFilterChange(() => setDate(val));
+              }}
             />
           </div>
         </div>
 
-        {/* QUICK STATS BAR & SEARCH */}
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-          <div className="d-flex gap-2 align-items-center flex-wrap">
-            <span className="badge bg-primary px-3 py-2 rounded-pill">
-              <Users size={13} className="me-1 d-inline" /> Total: {students.length} Students
+        {/* STATS BAR */}
+        <div className="fatt-toolbar">
+          <div className="fatt-pills">
+            <span className="fatt-pill fatt-pill--blue">
+              <Users size={14} aria-hidden="true" /> Total: {students.length}
             </span>
-            <span className="badge bg-success px-3 py-2 rounded-pill">Present: {presentCount}</span>
-            <span className="badge bg-danger px-3 py-2 rounded-pill">Absent: {absentCount}</span>
-            <span className="badge bg-light text-dark border px-3 py-2 rounded-pill">
-              Session Rate: <strong>{students.length > 0 ? Math.round((presentCount / students.length) * 100) : 0}%</strong>
+            <span className="fatt-pill fatt-pill--green">Present: {presentCount}</span>
+            <span className="fatt-pill fatt-pill--red">Absent: {absentCount}</span>
+            <span className="fatt-pill fatt-pill--neutral">
+              Session Rate:{" "}
+              <strong>
+                {students.length > 0
+                  ? Math.round((presentCount / students.length) * 100)
+                  : 0}
+                %
+              </strong>
             </span>
+            {alreadyRecorded && (
+              <span className="fatt-pill fatt-pill--saved">Saved for {date}</span>
+            )}
           </div>
 
-          <div className="d-flex align-items-center bg-light px-3 py-1 rounded-pill border" style={{ maxWidth: 300 }}>
-            <Search size={15} className="text-muted me-2" />
+          <div className="fatt-search">
+            <Search size={15} aria-hidden="true" />
             <input
               type="text"
-              className="border-0 bg-transparent small w-100"
-              style={{ outline: "none" }}
-              placeholder="Search student or roll..."
+              placeholder="Search student or enrollment..."
               value={searchStudent}
               onChange={(e) => setSearchStudent(e.target.value)}
+              aria-label="Search student roster"
             />
           </div>
         </div>
 
-        {/* ATTENDANCE TABLE */}
+        {/* TABLE / STATES */}
         {loading ? (
-          <div className="text-center py-5">
-            <div className="spinner-border text-primary" role="status"></div>
-            <p className="mt-2 text-muted fw-semibold">Loading student roster...</p>
+          <div className="fatt-state fatt-state--compact" role="status">
+            <div className="fatt-spinner" aria-hidden="true" />
+            <p>Loading student roster...</p>
+          </div>
+        ) : rosterError ? (
+          <div className="fatt-state fatt-state--compact fatt-state--error" role="alert">
+            <AlertCircle size={26} className="fatt-state-icon--error" />
+            <p>{rosterError}</p>
+            <button type="button" className="fatt-btn fatt-btn--secondary" onClick={fetchRoster}>
+              <RefreshCw size={15} />
+              Retry
+            </button>
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="text-center py-5 text-muted">
-            <Users size={40} className="mb-2 opacity-50" />
-            <p className="fw-semibold mb-0">No students found matching your criteria.</p>
+          <div className="fatt-state fatt-state--compact">
+            <Users size={30} className="fatt-state-icon--muted" />
+            <p>
+              {courseOptions.length === 0
+                ? "No courses are assigned to your account."
+                : "No students found for this course."}
+            </p>
           </div>
         ) : (
-          <div className="table-responsive">
-            <table>
+          <div className="fatt-table-wrap">
+            <table className="fatt-table">
               <thead>
                 <tr>
                   <th>Enrollment</th>
                   <th>Student Name</th>
-                  <th>Cumulative %</th>
-                  <th>GTU 75% Standing</th>
-                  <th style={{ width: 220 }}>Status Action</th>
+                  <th>Course Attendance</th>
+                  <th>75% Standing</th>
+                  <th>Status</th>
                 </tr>
               </thead>
 
               <tbody>
                 {filteredStudents.map((student) => {
-                  const isPres = attendance[student.roll] === "Present";
-                  const cumPct = Math.round(((student.attended + (isPres ? 1 : 0)) / (student.totalHeld + 1)) * 100);
+                  const isPres = attendance[student.roll] !== "Absent";
+                  const effectiveHeld = (Number(student.priorHeld) || 0) + 1;
+                  const effectiveAttended =
+                    (Number(student.priorAttended) || 0) + (isPres ? 1 : 0);
+                  const cumPct = Math.round((effectiveAttended / effectiveHeld) * 100);
                   const isWarning = cumPct < 75;
 
                   return (
                     <tr key={student.roll}>
-                      <td><code>{student.roll}</code></td>
-                      <td><strong>{student.name}</strong></td>
                       <td>
-                        <div className="d-flex align-items-center gap-2">
+                        <code>{student.roll}</code>
+                      </td>
+                      <td>
+                        <strong>{student.name}</strong>
+                      </td>
+                      <td>
+                        <div className="fatt-pct-cell">
                           <strong>{cumPct}%</strong>
-                          <div className="progress flex-grow-1" style={{ height: 6, width: 60 }}>
-                            <div
-                              className={`progress-bar ${isWarning ? "bg-danger" : "bg-success"}`}
-                              style={{ width: `${cumPct}%` }}
-                            />
-                          </div>
+                          <span>
+                            ({effectiveAttended}/{effectiveHeld})
+                          </span>
                         </div>
                       </td>
                       <td>
                         {isWarning ? (
-                          <span className="badge bg-danger-subtle text-danger fw-bold">
-                            <AlertTriangle size={12} className="me-1 d-inline" /> At Risk (&lt;75%)
+                          <span className="fatt-badge fatt-badge--warn">
+                            <AlertTriangle size={12} aria-hidden="true" /> Below 75%
                           </span>
                         ) : (
-                          <span className="badge bg-success-subtle text-success fw-bold">
-                            ✓ Good Standing
-                          </span>
+                          <span className="fatt-badge fatt-badge--ok">Good Standing</span>
                         )}
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className={
-                            attendance[student.roll] === "Present"
-                              ? "present active"
-                              : "present"
-                          }
-                          onClick={() => handleAttendance(student.roll, "Present")}
-                        >
-                          Present
-                        </button>
+                        <div className="fatt-status-btns">
+                          <button
+                            type="button"
+                            className={`fatt-toggle fatt-toggle--present ${
+                              isPres ? "fatt-toggle--active" : ""
+                            }`}
+                            onClick={() => handleAttendanceToggle(student.roll, "Present")}
+                          >
+                            Present
+                          </button>
 
-                        <button
-                          type="button"
-                          className={
-                            attendance[student.roll] === "Absent"
-                              ? "absent active"
-                              : "absent"
-                          }
-                          onClick={() => handleAttendance(student.roll, "Absent")}
-                        >
-                          Absent
-                        </button>
+                          <button
+                            type="button"
+                            className={`fatt-toggle fatt-toggle--absent ${
+                              !isPres ? "fatt-toggle--active" : ""
+                            }`}
+                            onClick={() => handleAttendanceToggle(student.roll, "Absent")}
+                          >
+                            Absent
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -382,23 +785,25 @@ function FacultyAttendance() {
           </div>
         )}
 
-        <div className="d-flex justify-content-between align-items-center mt-4 pt-3 border-top flex-wrap gap-3">
+        <div className="fatt-footer">
           <button
             type="button"
-            className="btn btn-outline-secondary"
-            onClick={handleExportAttendance}
+            className="fatt-btn fatt-btn--secondary"
+            onClick={handleDownloadReport}
+            disabled={students.length === 0 || loading}
           >
-            <Download size={16} className="me-1 d-inline" /> Download Attendance Statement
+            <Download size={16} aria-hidden="true" />
+            <span>Download Report</span>
           </button>
 
           <button
             type="button"
-            className="save-btn m-0"
+            className="fatt-btn fatt-btn--primary"
             onClick={handleSave}
-            disabled={saving}
+            disabled={isSaveDisabled}
           >
-            <Save size={18} />
-            {saving ? "Saving..." : "Save Attendance & Sync with GTU"}
+            <Save size={16} aria-hidden="true" />
+            <span>{saving ? "Saving..." : "Save Attendance"}</span>
           </button>
         </div>
       </div>

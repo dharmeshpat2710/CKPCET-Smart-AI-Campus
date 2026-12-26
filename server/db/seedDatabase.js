@@ -63,8 +63,13 @@ async function seedDatabase() {
     process.env.DATABASE_URL ||
     "postgresql://postgres:postgres@localhost:5432/ckpcet_campus";
 
-  console.log(`\n🐘 Connecting to PostgreSQL at: ${pgUri}...`);
-  const pool = new Pool({ connectionString: pgUri, connectionTimeoutMillis: 5000 });
+  console.log(`\n🐘 Connecting to PostgreSQL at: ${pgUri.replace(/:[^:@]+@/, ":***@")}...`);
+  const isLocalPg = pgUri.includes("localhost") || pgUri.includes("127.0.0.1");
+  const pool = new Pool({
+    connectionString: pgUri,
+    connectionTimeoutMillis: isLocalPg ? 5000 : 12000,
+    ...(isLocalPg ? {} : { ssl: { rejectUnauthorized: false } }),
+  });
 
   try {
     const client = await pool.connect();

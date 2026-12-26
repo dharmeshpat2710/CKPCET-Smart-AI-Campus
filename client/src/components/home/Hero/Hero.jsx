@@ -1,9 +1,8 @@
 import "./Hero.css";
 import heroImage from "../../../assets/images/hero.jpg";
-import { ArrowRight, Sparkles, Award, ShieldCheck, BookOpen, Users } from "lucide-react";
+import { ArrowRight, Award, ShieldCheck, BookOpen, Users } from "lucide-react";
 import { useState } from "react";
 import PortalModal from "../../common/PortalModal";
-import { NavLink } from "react-router-dom";
 
 function Hero() {
   const [showModal, setShowModal] = useState(false);
@@ -35,14 +34,9 @@ function Hero() {
             <span>of Engineering & Technology</span>
           </h1>
 
-          <h2 className="hero-ai-subtitle">
-            <Sparkles size={20} className="d-inline me-1 text-warning" />
-            Smart AI Campus Management System
-          </h2>
-
           <p className="hero-description">
-            An integrated academic ecosystem for students, faculty, and administration to manage
-            biometric & 2FA attendance, GTU examination papers, outcome-based lesson plans, and 24/7 AI-powered tutoring.
+            Empowering aspiring engineers since 1998 with quality technical education, modern laboratories,
+            strong industry placements, and an integrated digital portal for students, faculty, and administration.
           </p>
 
           <div className="hero-buttons">
@@ -51,11 +45,6 @@ function Hero() {
               <span>Explore Departments</span>
               <ArrowRight size={18} />
             </button>
-
-            <NavLink to="/login" className="hero-btn-secondary">
-              <Sparkles size={18} />
-              <span>Smart Portal Login</span>
-            </NavLink>
           </div>
 
           {/* Quick Institutional Highlights */}

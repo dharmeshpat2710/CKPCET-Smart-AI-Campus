@@ -1,432 +1,559 @@
-import "./Dashboard.css";
-import { Link } from "react-router-dom";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
-  ArrowRight,
-  Bell,
-  BookOpen,
-  CalendarDays,
-  CheckCircle2,
-  ClipboardCheck,
-  Clock3,
+  CalendarCheck,
+  Award,
   FileText,
-  GraduationCap,
+  CreditCard,
+  Clock,
+  Bell,
   Sparkles,
-  Trophy,
+  ArrowRight,
+  CalendarDays,
+  AlertCircle,
+  RefreshCw,
+  BookOpen,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
+import "./Dashboard.css";
 
-const timetable = [
-  { time: "09:00 AM", subject: "Advanced Database Management System", room: "Room 301" },
-  { time: "11:00 AM", subject: "Web Application Development", room: "Lab 2" },
-  { time: "02:00 PM", subject: "Computer Graphics", room: "Room 204" },
-];
-
-const notices = [
-  "Mid-semester examination schedule has been published.",
-  "Submit the ADBMS mini project before Friday.",
-  "Registration is open for the AI workshop.",
-];
-
-const assignments = [
-  { subject: "ADBMS", task: "Mini Project Documentation", due: "2 days left" },
-  { subject: "WAD", task: "React Website Assignment", due: "4 days left" },
-  { subject: "Computer Graphics", task: "Practical File Submission", due: "6 days left" },
-];
-const upcomingEvents = [
-  {
-    title: "AI Workshop",
-    date: "15 Aug",
-    color: "blue",
-  },
-  {
-    title: "Mid Semester Exam",
-    date: "20 Aug",
-    color: "red",
-  },
-  {
-    title: "Hackathon",
-    date: "30 Aug",
-    color: "green",
-  },
-  {
-    title: "Sports Day",
-    date: "05 Sep",
-    color: "orange",
-  },
-];
-const today = new Date();
-
-const formattedDate = today.toLocaleDateString("en-IN", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-});
-
-const hour = today.getHours();
-
-let greeting = "Good Evening";
-
-if (hour < 12) {
-  greeting = "Good Morning";
-} else if (hour < 17) {
-  greeting = "Good Afternoon";
+function getLocalTodayParams() {
+  const now = new Date();
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(now);
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+  return {
+    now,
+    weekday,
+    todayIso: `${year}-${month}-${day}`,
+  };
 }
 
-function Dashboard() {
-  let student = {
-    name: "Dharmesh Patel",
-    enrollment: "240090116038",
-    department: "Information Technology",
-    semester: "Semester 5",
-    division: "A",
-    cpi: "8.21",
-    attendance: "86.4%",
+function formatEventDateBadge(eventDate) {
+  const [y, m, d] = String(eventDate || "").split("-").map(Number);
+  if (!y || !m || !d) return { day: "--", month: "---" };
+  const dateObj = new Date(y, m - 1, d);
+  return {
+    day: String(dateObj.getDate()).padStart(2, "0"),
+    month: dateObj.toLocaleDateString("en-IN", { month: "short" }),
   };
+}
 
-  try {
-    const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-    if (storedUser?.name) {
-      student = {
-        ...student,
-        ...storedUser,
-      };
+function calcPercent(completed, total) {
+  const numCompleted = Number(completed) || 0;
+  const numTotal = Number(total) || 0;
+  if (numTotal <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.round((numCompleted / numTotal) * 100)));
+}
+
+export default function Dashboard() {
+  const navigate = useNavigate();
+  const [dashboard, setDashboard] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Calculate greeting and formatted date inside the component
+  const { now, weekday, todayIso } = getLocalTodayParams();
+  const hour = now.getHours();
+  const greeting =
+    hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
+  const formattedDate = now.toLocaleDateString("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+
+  const loadDashboard = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    const rawUser = localStorage.getItem("user");
+
+    let parsedUser = null;
+    try {
+      parsedUser = rawUser ? JSON.parse(rawUser) : null;
+    } catch {
+      parsedUser = null;
     }
-  } catch (e) {}
 
-  const attendancePercent = parseInt(student.attendance) || 86;
+    if (!token || !parsedUser || parsedUser.role !== "student") {
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("user");
+      navigate("/login", { replace: true });
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const { weekday: currentWeekday, todayIso: currentTodayIso } =
+        getLocalTodayParams();
+      const params = new URLSearchParams({
+        weekday: currentWeekday,
+        today: currentTodayIso,
+      });
+
+      const res = await fetch(`${API_BASE_URL}/student/dashboard?${params}`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        localStorage.removeItem("authToken");
+        localStorage.removeItem("user");
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected response from campus server.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.dashboard) {
+        throw new Error(data?.message || "Unable to load student dashboard.");
+      }
+
+      setDashboard(data.dashboard);
+    } catch (err) {
+      setError(err.message || "Unable to connect to campus server.");
+      setDashboard(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  useEffect(() => {
+    loadDashboard();
+  }, [loadDashboard]);
+
+  if (loading) {
+    return (
+      <div className="student-dashboard">
+        <div className="dashboard-state-card" role="status" aria-live="polite">
+          <div className="dashboard-spinner" aria-hidden="true" />
+          <h2>Loading your dashboard</h2>
+          <p>Fetching your academic overview, today&apos;s classes, and notices...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !dashboard) {
+    return (
+      <div className="student-dashboard">
+        <div className="dashboard-state-card dashboard-state-card--error" role="alert">
+          <AlertCircle size={32} className="state-error-icon" />
+          <h2>Could not load dashboard</h2>
+          <p>{error || "Dashboard data is currently unavailable."}</p>
+          <button
+            type="button"
+            className="retry-btn"
+            onClick={loadDashboard}
+          >
+            <RefreshCw size={16} />
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const {
+    profile = {},
+    stats = {},
+    progress = {},
+    todayTimetable = {},
+    notices = [],
+    pendingAssignments = [],
+    upcomingEvents = [],
+  } = dashboard;
+
+  // Attendance calculation: preserve 0% explicitly
+  const rawAttendance = Number(stats.attendancePercentage);
+  const attendancePct = Number.isFinite(rawAttendance)
+    ? Math.max(0, Math.min(100, rawAttendance))
+    : 0;
+  const attendanceDisplay = Number.isInteger(attendancePct)
+    ? `${attendancePct}%`
+    : `${attendancePct.toFixed(1)}%`;
+
+  const attendanceTier =
+    attendancePct >= 85
+      ? { label: "Good", modifier: "good" }
+      : attendancePct >= 75
+        ? { label: "Average", modifier: "average" }
+        : { label: "Low", modifier: "low" };
+
+  const cpiNum = Number(stats.currentCpi);
+  const cpiDisplay = Number.isFinite(cpiNum) ? cpiNum.toFixed(2) : "0.00";
+
+  const pendingCount = Number.isFinite(Number(stats.pendingAssignmentsCount))
+    ? Number(stats.pendingAssignmentsCount)
+    : pendingAssignments.length;
+
+  const feeStatusLabel = stats.feeStatus || "Pending";
+  const isFeePaid = feeStatusLabel.toLowerCase() === "paid";
+
+  // Progress bars (Credits Completed and Assignments Submitted only)
+  const creditsCompleted = Number(progress.creditsCompleted) || 0;
+  const totalCredits = Number(progress.totalCredits) || 0;
+  const creditsPercent = calcPercent(creditsCompleted, totalCredits);
+
+  const assignmentsSubmitted = Number(progress.assignmentsSubmitted) || 0;
+  const assignmentsTotal = Number(progress.assignmentsTotal) || 0;
+  const assignmentsPercent = calcPercent(assignmentsSubmitted, assignmentsTotal);
+
+  // Today's classes & current/next highlight
+  const todayClasses = Array.isArray(todayTimetable.classes)
+    ? todayTimetable.classes
+    : [];
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  const currentClassIdx = todayClasses.findIndex(
+    (cls) => nowMinutes >= cls.startMinutes && nowMinutes < cls.endMinutes
+  );
+  const nextClassIdx =
+    currentClassIdx === -1
+      ? todayClasses.findIndex((cls) => cls.startMinutes > nowMinutes)
+      : -1;
+
+  // Upcoming events filtered to >= today and sorted ascending by date
+  const filteredEvents = (Array.isArray(upcomingEvents) ? upcomingEvents : [])
+    .filter((ev) => ev.eventDate && ev.eventDate >= todayIso)
+    .sort((a, b) => a.eventDate.localeCompare(b.eventDate));
 
   return (
     <div className="student-dashboard">
-      <section className="student-welcome">
-        <div>
-          <p className="student-page-kicker">Student Portal · GTU Affiliated</p>
-          <h1>{greeting}, {student.name}</h1>
-          <div className="student-meta-row">
-            <span className="student-meta-item">
-              <span className="meta-label">Enrollment:</span>
-              <span className="meta-value">{student.enrollment}</span>
-            </span>
-            <span className="meta-dot">·</span>
-            <span className="student-meta-item">
-              <span className="meta-label">Department:</span>
-              <span className="meta-value">{student.department}</span>
-            </span>
-            <span className="meta-dot">·</span>
-            <span className="student-meta-badge">
-              {student.semester}, Div {student.division || "A"}
-            </span>
-          </div>
-        </div>
-
-        <div className="student-date-card">
-          <CalendarDays size={22} />
-          <span>{formattedDate}</span>
-        </div>
-      </section>
-
-    <section className="student-stats-grid">
-
-  {/* Attendance */}
-
-  <article className="student-stat-card stat-blue">
-    <div className="student-stat-icon">
-      <ClipboardCheck size={24} />
-    </div>
-
-    <div>
-      <p>Attendance</p>
-      <h2>{student.attendance || "86%"}</h2>
-      <span className="stat-positive">Good Standing</span>
-
-     <div className="attendance-progress">
-    <div
-        className="attendance-progress-fill"
-        style={{ width: `${attendancePercent}%` }}
-    ></div>
-</div>
-    </div>
-  </article>
-
-  {/* Current CPI */}
-
-  <article className="student-stat-card stat-orange">
-    <div className="student-stat-icon">
-      <Trophy size={24} />
-    </div>
-
-    <div>
-      <p>Current CPI</p>
-      <h2>{student.cpi || "8.21"}</h2>
-      <span className="stat-positive">
-        Above Average
-      </span>
-    </div>
-  </article>
-
-  {/* Semester */}
-
-  <article className="student-stat-card stat-purple">
-    <div className="student-stat-icon">
-      <GraduationCap size={24} />
-    </div>
-
-    <div>
-      <p>Current Semester</p>
-      <h2>{student.semester || "Semester 5"}</h2>
-      <span>{student.department || "Information Technology"}</span>
-    </div>
-  </article>
-
-  {/* Fees */}
-
-  <article className="student-stat-card stat-green">
-    <div className="student-stat-icon">
-      <CheckCircle2 size={24} />
-    </div>
-
-    <div>
-      <p>Fee Status</p>
-      <h2>Paid</h2>
-      <span>No Pending Fees</span>
-    </div>
-  </article>
-
-</section>
-
-      {/* ================= Academic Progress ================= */}
-
-<section className="student-progress-section">
-
-  <div className="student-progress-card">
-
-    <div className="student-panel-header">
-
-      <div>
-
-        <p className="student-panel-kicker">
-          PERFORMANCE
-        </p>
-
-        <h2>Academic Progress</h2>
-
-      </div>
-
-    </div>
-
-    <div className="progress-item">
-
-      <span>Attendance</span>
-
-      <strong>86%</strong>
-
-    </div>
-
-    <div className="progress-bar">
-
-      <div
-        className="progress-fill blue"
-        style={{ width: "86%" }}
-      ></div>
-
-    </div>
-
-    <div className="progress-item">
-
-      <span>Current CPI</span>
-
-      <strong>8.21</strong>
-
-    </div>
-
-    <div className="progress-bar">
-
-      <div
-        className="progress-fill green"
-        style={{ width: "82%" }}
-      ></div>
-
-    </div>
-
-    <div className="progress-item">
-
-      <span>Credits Completed</span>
-
-      <strong>18 / 22</strong>
-
-    </div>
-
-    <div className="progress-bar">
-
-      <div
-        className="progress-fill orange"
-        style={{ width: "82%" }}
-      ></div>
-
-    </div>
-
-    <div className="progress-item">
-
-      <span>Assignments Submitted</span>
-
-      <strong>14 / 16</strong>
-
-    </div>
-
-    <div className="progress-bar">
-
-      <div
-        className="progress-fill purple"
-        style={{ width: "88%" }}
-      ></div>
-
-    </div>
-
-  </div>
-
-  <div className="student-events-card">
-
-    <div className="student-panel-header">
-
-      <div>
-
-        <p className="student-panel-kicker">
-          CALENDAR
-        </p>
-
-        <h2>Upcoming Events</h2>
-
-      </div>
-
-    </div>
-
-    {upcomingEvents.map((event) => (
-
-      <div
-        className="event-row"
-        key={event.title}
-      >
-
-        <div className={`event-dot ${event.color}`}></div>
-
-        <div className="event-info">
-          <h3>{event.title}</h3>
-        </div>
-
-        <span>{event.date}</span>
-
-      </div>
-
-    ))}
-
-  </div>
-
-</section>
-
-      <section className="student-dashboard-grid">
-        <article className="student-panel timetable-panel">
-          <div className="student-panel-header">
-            <div>
-              <p className="student-panel-kicker">ACADEMICS</p>
-              <h2>Today’s Timetable</h2>
-            </div>
-
-            <Link to="/student/timetable">
-              View Full <ArrowRight size={17} />
-            </Link>
-          </div>
-
-          <div className="student-timetable-list">
-            {timetable.map((classItem) => (
-              <div className="student-timetable-row" key={classItem.time}>
-                <div className="time-badge">
-                  <Clock3 size={17} />
-                  {classItem.time}
-                </div>
-
-                <div>
-                  <h3>{classItem.subject}</h3>
-                  <p>{classItem.room}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="student-panel notices-panel">
-          <div className="student-panel-header">
-            <div>
-              <p className="student-panel-kicker">UPDATES</p>
-              <h2>Latest Notices</h2>
-            </div>
-
-            <Link to="/student/notices">
-              View All <ArrowRight size={17} />
-            </Link>
-          </div>
-
-          <div className="student-notice-list">
-            {notices.map((notice) => (
-              <div className="student-notice-item" key={notice}>
-                <Bell size={18} />
-                <p>{notice}</p>
-              </div>
-            ))}
-          </div>
-        </article>
-      </section>
-
-      <section className="student-dashboard-grid bottom-grid">
-        <article className="student-panel assignments-panel">
-          <div className="student-panel-header">
-            <div>
-              <p className="student-panel-kicker">TASKS</p>
-              <h2>Assignments Due</h2>
-            </div>
-
-            <Link to="/student/assignments">
-              Open Assignments <ArrowRight size={17} />
-            </Link>
-          </div>
-
-          <div className="student-assignment-list">
-            {assignments.map((assignment) => (
-              <div className="student-assignment-item" key={assignment.task}>
-                <div className="assignment-icon">
-                  <FileText size={19} />
-                </div>
-
-                <div className="assignment-content">
-                  <span>{assignment.subject}</span>
-                  <h3>{assignment.task}</h3>
-                </div>
-
-                <strong>{assignment.due}</strong>
-              </div>
-            ))}
-          </div>
-        </article>
-
-        <article className="student-ai-card">
-          <div className="student-ai-icon">
-            <Sparkles size={27} />
-          </div>
-
-          <p className="student-page-kicker">AI Campus Assistant</p>
-
-          <h2>Need help with your studies?</h2>
-
+      {/* 1. Welcome Header */}
+      <div className="student-welcome">
+        <div className="welcome-text">
+          <h1>
+            {greeting}, {profile.name || "Student"}
+          </h1>
           <p>
-            Ask about attendance, timetable, notices, assignments, study
-            planning, and placement preparation.
+            {profile.department || "Engineering"} •{" "}
+            {profile.semesterLabel || `Semester ${profile.semester || "-"}`} •
+            Enrollment: <span>{profile.enrollment || "-"}</span>
           </p>
+        </div>
+        <div className="welcome-date">{formattedDate}</div>
+      </div>
 
-          <Link to="/student/ai">
-            Open AI Assistant <ArrowRight size={17} />
-          </Link>
-        </article>
-      </section>
+      {/* 2. Stat Cards */}
+      <div className="student-stats-grid">
+        {/* Attendance */}
+        <div className="student-stat-card">
+          <div className="stat-header">
+            <div className="stat-icon blue">
+              <CalendarCheck size={20} />
+            </div>
+            <span className={`stat-badge att-${attendanceTier.modifier}`}>
+              {attendanceTier.label}
+            </span>
+          </div>
+          <div className={`stat-value att-value-${attendanceTier.modifier}`}>
+            {attendanceDisplay}
+          </div>
+          <div className="stat-title">Attendance</div>
+          <div className="attendance-progress">
+            <progress
+              className={`dash-progress dash-progress--${attendanceTier.modifier}`}
+              value={attendancePct}
+              max={100}
+              aria-label={`Attendance ${attendanceDisplay}, ${attendanceTier.label}`}
+            />
+          </div>
+        </div>
+
+        {/* Current CPI */}
+        <div className="student-stat-card">
+          <div className="stat-header">
+            <div className="stat-icon cyan">
+              <Award size={20} />
+            </div>
+            <span className="stat-badge neutral">CGPA Scale</span>
+          </div>
+          <div className="stat-value">{cpiDisplay}</div>
+          <div className="stat-title">Current CPI</div>
+          <div className="stat-sub">Out of 10.00 GTU scale</div>
+        </div>
+
+        {/* Pending Assignments (replaces Current Semester) */}
+        <div className="student-stat-card">
+          <div className="stat-header">
+            <div className="stat-icon indigo">
+              <FileText size={20} />
+            </div>
+            <span className={`stat-badge ${pendingCount === 0 ? "paid" : "pending"}`}>
+              {pendingCount === 0 ? "All Clear" : "Action Needed"}
+            </span>
+          </div>
+          <div className="stat-value">{pendingCount}</div>
+          <div className="stat-title">Pending Assignments</div>
+          <div className="stat-sub">
+            {pendingCount === 0
+              ? "No pending submissions"
+              : `${pendingCount} awaiting submission`}
+          </div>
+        </div>
+
+        {/* Fee Status */}
+        <div className="student-stat-card">
+          <div className="stat-header">
+            <div className="stat-icon green">
+              <CreditCard size={20} />
+            </div>
+            <span className={`stat-badge ${isFeePaid ? "paid" : "unpaid"}`}>
+              {isFeePaid ? "Verified" : "Due"}
+            </span>
+          </div>
+          <div className={`stat-value ${isFeePaid ? "fee-paid-text" : "fee-due-text"}`}>
+            {feeStatusLabel}
+          </div>
+          <div className="stat-title">Fee Status</div>
+          <div className="stat-sub">
+            {profile.semesterLabel || "Current Semester"} Tuition
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Timetable and Notices */}
+      <div className="student-dashboard-grid">
+        {/* Today's Timetable */}
+        <div className="dashboard-panel">
+          <div className="panel-header">
+            <h3>
+              <Clock size={18} /> Today&apos;s Timetable ({todayTimetable.weekday || weekday})
+            </h3>
+            <button
+              type="button"
+              className="view-link"
+              onClick={() => navigate("/student/timetable")}
+            >
+              Full Schedule
+            </button>
+          </div>
+          <div className="panel-body">
+            {todayClasses.length === 0 ? (
+              <div className="panel-empty-state">No classes today</div>
+            ) : (
+              <div className="timetable-list">
+                {todayClasses.map((cls, idx) => {
+                  const isCurrent = idx === currentClassIdx;
+                  const isNext = currentClassIdx === -1 && idx === nextClassIdx;
+                  return (
+                    <div
+                      key={cls.id || `${cls.timeSlot}-${cls.subject}-${idx}`}
+                      className={`timetable-row${
+                        isCurrent
+                          ? " timetable-row--current"
+                          : isNext
+                            ? " timetable-row--next"
+                            : ""
+                      }`}
+                    >
+                      <div className="tt-time">{cls.timeSlot}</div>
+                      <div className="tt-info">
+                        <div className="tt-subject-row">
+                          <span className="tt-subject">{cls.subject}</span>
+                          {isCurrent && (
+                            <span className="tt-status-badge tt-status-badge--current">
+                              Current
+                            </span>
+                          )}
+                          {isNext && (
+                            <span className="tt-status-badge tt-status-badge--next">
+                              Next
+                            </span>
+                          )}
+                        </div>
+                        <div className="tt-meta">
+                          {cls.faculty} • {cls.room}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Latest Notices */}
+        <div className="dashboard-panel">
+          <div className="panel-header">
+            <h3>
+              <Bell size={18} /> Latest Notices
+            </h3>
+            <button
+              type="button"
+              className="view-link"
+              onClick={() => navigate("/student/notices")}
+            >
+              View All
+            </button>
+          </div>
+          <div className="panel-body">
+            {notices.length === 0 ? (
+              <div className="panel-empty-state">No notices available</div>
+            ) : (
+              <div className="notices-list">
+                {notices.map((n, idx) => (
+                  <div key={n.id || idx} className="notice-row">
+                    <div className="notice-row-content">
+                      <span className="notice-cat">{n.category || "Notice"}</span>
+                      <h4>{n.title}</h4>
+                      <span className="notice-date">{n.date}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 4. Assignments and AI Card */}
+      <div className="student-dashboard-grid">
+        {/* Assignments Due */}
+        <div className="dashboard-panel">
+          <div className="panel-header">
+            <h3>
+              <FileText size={18} /> Assignments Due
+            </h3>
+            <button
+              type="button"
+              className="view-link"
+              onClick={() => navigate("/student/assignments")}
+            >
+              Manage All
+            </button>
+          </div>
+          <div className="panel-body">
+            {pendingAssignments.length === 0 ? (
+              <div className="panel-empty-state">No pending assignments</div>
+            ) : (
+              <div className="assignments-list">
+                {pendingAssignments.map((a, idx) => (
+                  <div key={a.id || idx} className="assignment-row">
+                    <div className="asg-left">
+                      <span className="asg-sub">{a.subject}</span>
+                      <h4>{a.title}</h4>
+                    </div>
+                    <div className="asg-right">
+                      <span className="asg-due">Due: {a.dueDate}</span>
+                      <span className="asg-badge">{a.status}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* AI Assistant Quick Card */}
+        <div className="dashboard-panel ai-promo-panel">
+          <div className="ai-promo-content">
+            <div className="ai-promo-icon">
+              <Sparkles size={24} />
+            </div>
+            <h3>AI Campus Assistant</h3>
+            <p>
+              Need help with your studies, GTU exam notes, assignment deadlines,
+              or timetable questions?
+            </p>
+            <button
+              type="button"
+              className="ai-launch-btn"
+              onClick={() => navigate("/student/ai")}
+            >
+              Open AI Assistant <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. Progress and Events */}
+      <div className="student-progress-section">
+        {/* Academic Progress: Credits Completed & Assignments Submitted */}
+        <div className="dashboard-panel">
+          <div className="panel-header">
+            <h3>
+              <BookOpen size={18} /> Academic Progress
+            </h3>
+          </div>
+          <div className="progress-bars-stack">
+            <div className="progress-item">
+              <div className="progress-label">
+                <span>Credits Completed</span>
+                <span className="progress-val">
+                  {creditsCompleted}/{totalCredits} ({creditsPercent}%)
+                </span>
+              </div>
+              <progress
+                className="dash-progress dash-progress--primary"
+                value={creditsPercent}
+                max={100}
+                aria-label={`Credits Completed ${creditsCompleted} of ${totalCredits}`}
+              />
+            </div>
+
+            <div className="progress-item">
+              <div className="progress-label">
+                <span>Assignments Submitted</span>
+                <span className="progress-val">
+                  {assignmentsSubmitted}/{assignmentsTotal} ({assignmentsPercent}%)
+                </span>
+              </div>
+              <progress
+                className="dash-progress dash-progress--green"
+                value={assignmentsPercent}
+                max={100}
+                aria-label={`Assignments Submitted ${assignmentsSubmitted} of ${assignmentsTotal}`}
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Upcoming Events */}
+        <div className="dashboard-panel">
+          <div className="panel-header">
+            <h3>
+              <CalendarDays size={18} /> Upcoming Events
+            </h3>
+          </div>
+          <div className="events-mini-list">
+            {filteredEvents.length === 0 ? (
+              <div className="panel-empty-state">No upcoming events</div>
+            ) : (
+              filteredEvents.map((ev) => {
+                const badge = formatEventDateBadge(ev.eventDate);
+                return (
+                  <div key={ev.id || `${ev.title}-${ev.eventDate}`} className="event-row">
+                    <div
+                      className="event-date-box"
+                      style={{
+                        borderColor: ev.color || "#2563eb",
+                        color: ev.color || "#2563eb",
+                      }}
+                    >
+                      <span className="ev-day">{badge.day}</span>
+                      <span className="ev-month">{badge.month}</span>
+                    </div>
+                    <div className="event-details">
+                      <span className="event-title">{ev.title}</span>
+                      {ev.venue && <span className="event-venue">{ev.venue}</span>}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
-
-export default Dashboard;

@@ -12,36 +12,38 @@ export function downloadBlob(filename, content, mimeType = "text/html;charset=ut
   URL.revokeObjectURL(url);
 }
 
-export function downloadMarksheet(activeResult, student = { name: "Dharmesh Patel", enrollment: "240090116038", dept: "Information Technology" }) {
+export function downloadMarksheet(activeResult, student = { name: "", enrollment: "", dept: "" }) {
   const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>GTU Grade Card - ${student.enrollment}</title>
+  <title>Unofficial Marksheet - ${student.enrollment}</title>
   <style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #1e293b; background: #fff; }
-    .header { text-align: center; border-bottom: 2px solid #0f3460; padding-bottom: 20px; margin-bottom: 20px; }
-    .header h3 { color: #64748b; margin: 0; text-transform: uppercase; font-size: 14px; letter-spacing: 1px; }
-    .header h1 { color: #0f3460; margin: 5px 0; font-size: 24px; }
-    .header h2 { color: #e94560; margin: 0; font-size: 16px; font-weight: normal; }
+    .header { text-align: center; border-bottom: 2px solid #0b3c7a; padding-bottom: 20px; margin-bottom: 20px; }
+    .header h3 { color: #64748b; margin: 0; text-transform: uppercase; font-size: 13px; letter-spacing: 1px; }
+    .header h1 { color: #0b3c7a; margin: 5px 0; font-size: 22px; }
+    .header h2 { color: #1d4ed8; margin: 0; font-size: 15px; font-weight: 600; }
+    .unofficial-pill { display: inline-block; margin-top: 8px; padding: 4px 12px; background: #fffbeb; color: #b45309; border: 1px solid #fde68a; border-radius: 999px; font-size: 12px; font-weight: bold; text-transform: uppercase; }
     .student-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 15px 20px; margin-bottom: 25px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 30px; font-size: 14px; }
-    th { background: #0f3460; color: #fff; padding: 10px; text-align: center; }
+    th { background: #0b3c7a; color: #fff; padding: 10px; text-align: center; }
     th.left, td.left { text-align: left; }
     td { padding: 10px; border: 1px solid #cbd5e1; text-align: center; }
     tr:nth-child(even) { background: #f8fafc; }
     .summary-grid { display: flex; justify-content: space-around; background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 15px; margin-bottom: 30px; text-align: center; }
     .summary-item h4 { margin: 0 0 5px; color: #64748b; font-size: 12px; }
-    .summary-item p { margin: 0; font-size: 20px; font-weight: bold; color: #0f3460; }
+    .summary-item p { margin: 0; font-size: 20px; font-weight: bold; color: #0b3c7a; }
     .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 40px; font-size: 12px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 15px; }
-    .stamp { border: 2px solid #22c55e; color: #22c55e; padding: 8px 16px; border-radius: 4px; font-weight: bold; text-transform: uppercase; }
+    .stamp { border: 2px solid #b45309; color: #b45309; background: #fffbeb; padding: 8px 16px; border-radius: 4px; font-weight: bold; text-transform: uppercase; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h3>Gujarat Technological University (GTU)</h3>
-    <h1>C.K. Pithawala College of Engineering & Technology, Surat</h1>
-    <h2>Official Grade Statement — Bachelor of Engineering (${activeResult.semester})</h2>
+    <h3>Gujarat Technological University (GTU) — Student Portal Reference</h3>
+    <h1>C.K. Pithawala College of Engineering &amp; Technology, Surat</h1>
+    <h2>Unofficial Copy — Bachelor of Engineering (${activeResult.semester})</h2>
+    <div class="unofficial-pill">Unofficial Copy · For Academic Reference Only</div>
   </div>
 
   <div class="student-box">
@@ -74,7 +76,7 @@ export function downloadMarksheet(activeResult, student = { name: "Dharmesh Pate
           <td>${s.internal}</td>
           <td>${s.external}</td>
           <td><strong>${s.total}</strong></td>
-          <td><span style="font-weight:bold; color:#0f3460;">${s.grade}</span></td>
+          <td><span style="font-weight:bold; color:#0b3c7a;">${s.grade}</span></td>
           <td>${s.gradePoint}</td>
           <td>${s.credits}</td>
         </tr>
@@ -85,112 +87,100 @@ export function downloadMarksheet(activeResult, student = { name: "Dharmesh Pate
   <div class="summary-grid">
     <div class="summary-item">
       <h4>SEMESTER SPI</h4>
-      <p style="color:#0f3460;">${activeResult.spi}</p>
+      <p style="color:#0b3c7a;">${activeResult.spi}</p>
     </div>
     <div class="summary-item">
       <h4>CUMULATIVE CPI</h4>
-      <p style="color:#0f3460;">${activeResult.cpi}</p>
+      <p style="color:#0b3c7a;">${activeResult.cpi}</p>
     </div>
     <div class="summary-item">
       <h4>EARNED CREDITS</h4>
-      <p>${activeResult.earnedCredits || activeResult.totalCredits} / ${activeResult.totalCredits}</p>
+      <p>${activeResult.earnedCredits} / ${activeResult.totalCredits}</p>
     </div>
     <div class="summary-item">
-      <h4>FINAL RESULT</h4>
+      <h4>RESULT STATUS</h4>
       <p style="color:#16a34a;">${activeResult.result}</p>
     </div>
   </div>
 
   <div class="footer">
     <div>
-      <p>Issued on: ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
-      <p>Digitally Authenticated by Controller of Examinations, GTU</p>
+      <p>Generated on: ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+      <p>Student Portal Unofficial Copy — Not valid as an official university transcript.</p>
     </div>
     <div class="stamp">
-      ✓ Digitally Verified
+      Unofficial Copy
     </div>
   </div>
 </body>
 </html>`;
 
-  downloadBlob(`GTU_Marksheet_${activeResult.semester.replace(/\s+/g, '_')}_${student.enrollment}.html`, htmlContent);
+  downloadBlob(`Unofficial_Marksheet_${activeResult.semester.replace(/\s+/g, '_')}_${student.enrollment}.html`, htmlContent);
 }
 
-export function downloadFeeReceipt(feeDetails = {
-  receiptNo: "CKPCET/2026/FEE-" + Math.floor(100000 + Math.random() * 900000),
-  studentName: "Dharmesh Patel",
-  enrollment: "240090116038",
-  department: "Information Technology",
-  semester: "Semester 5 (2026-27)",
-  amount: "₹46,200",
-  paymentMode: "Online UPI / NetBanking",
-  transactionId: "UPI" + Math.floor(100000000000 + Math.random() * 900000000000),
-  date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }),
-}) {
+export function downloadFeeReceipt(feeDetails = {}) {
   const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Fee Receipt - ${feeDetails.receiptNo}</title>
+  <title>Fee Receipt - ${feeDetails.receiptNo || "Receipt"}</title>
   <style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #1e293b; background: #fff; }
-    .receipt-container { max-width: 700px; margin: 0 auto; border: 2px solid #0f3460; padding: 30px; border-radius: 12px; }
+    .receipt-container { max-width: 700px; margin: 0 auto; border: 2px solid #0b3c7a; padding: 30px; border-radius: 12px; }
     .header { text-align: center; border-bottom: 2px dashed #cbd5e1; padding-bottom: 20px; margin-bottom: 20px; }
-    .header h1 { color: #0f3460; font-size: 22px; margin: 0 0 5px; }
+    .header h1 { color: #0b3c7a; font-size: 22px; margin: 0 0 5px; }
     .header p { color: #64748b; margin: 0; font-size: 13px; }
-    .badge { display: inline-block; background: #22c55e; color: #fff; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 12px; margin-top: 10px; }
+    .badge { display: inline-block; background: #15803d; color: #fff; padding: 4px 12px; border-radius: 20px; font-weight: bold; font-size: 12px; margin-top: 10px; }
     .details-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 14px; }
     .details-table td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; }
     .details-table td:first-child { font-weight: bold; color: #475569; width: 40%; }
     .amount-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 15px; text-align: center; margin: 20px 0; }
     .amount-box h3 { margin: 0 0 5px; font-size: 14px; color: #64748b; }
-    .amount-box p { margin: 0; font-size: 26px; font-weight: bold; color: #0f3460; }
+    .amount-box p { margin: 0; font-size: 26px; font-weight: bold; color: #0b3c7a; }
     .footer { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; font-size: 12px; color: #64748b; border-top: 1px solid #cbd5e1; padding-top: 15px; }
   </style>
 </head>
 <body>
   <div class="receipt-container">
     <div class="header">
-      <h1>C.K. Pithawala College of Engineering & Technology</h1>
+      <h1>C.K. Pithawala College of Engineering &amp; Technology</h1>
       <p>Dumas Road, Opposite Surat Airport, Surat – 395007, Gujarat</p>
       <p>Affiliated with Gujarat Technological University (GTU Code: 009)</p>
-      <div class="badge">OFFICIAL FEE PAYMENT RECEIPT</div>
+      <div class="badge">FEE PAYMENT RECEIPT</div>
     </div>
 
     <table class="details-table">
-      <tr><td>Receipt Number</td><td><strong>${feeDetails.receiptNo}</strong></td></tr>
-      <tr><td>Payment Date</td><td>${feeDetails.date}</td></tr>
-      <tr><td>Student Name</td><td><strong>${feeDetails.studentName}</strong></td></tr>
-      <tr><td>Enrollment Number</td><td><code>${feeDetails.enrollment}</code></td></tr>
-      <tr><td>Branch / Department</td><td>${feeDetails.department}</td></tr>
-      <tr><td>Academic Term</td><td>${feeDetails.semester}</td></tr>
-      <tr><td>Payment Mode</td><td>${feeDetails.paymentMode}</td></tr>
-      <tr><td>Transaction Reference</td><td><code>${feeDetails.transactionId}</code></td></tr>
-      <tr><td>Tuition & Campus Fee</td><td>₹42,000.00</td></tr>
-      <tr><td>GTU Exam & Library Deposit</td><td>₹4,200.00</td></tr>
+      <tr><td>Receipt Number</td><td><strong>${feeDetails.receiptNo || "-"}</strong></td></tr>
+      <tr><td>Payment Date</td><td>${feeDetails.date || "-"}</td></tr>
+      <tr><td>Student Name</td><td><strong>${feeDetails.studentName || "-"}</strong></td></tr>
+      <tr><td>Enrollment Number</td><td><code>${feeDetails.enrollment || "-"}</code></td></tr>
+      <tr><td>Branch / Department</td><td>${feeDetails.department || "-"}</td></tr>
+      <tr><td>Academic Term</td><td>${feeDetails.semester || "-"}</td></tr>
+      <tr><td>Payment Mode</td><td>${feeDetails.paymentMode || "-"}</td></tr>
+      <tr><td>Transaction Reference</td><td><code>${feeDetails.transactionId || "-"}</code></td></tr>
     </table>
 
     <div class="amount-box">
       <h3>TOTAL AMOUNT PAID (INR)</h3>
-      <p>${feeDetails.amount}</p>
-      <small style="color: #16a34a; font-weight: bold;">STATUS: SUCCESSFUL / PAID IN FULL</small>
+      <p>${feeDetails.amount || "-"}</p>
+      <small style="color: #15803d; font-weight: bold;">STATUS: PAID</small>
     </div>
 
     <div class="footer">
       <div>
-        <p>Computer Generated Receipt · No Signature Required</p>
-        <p>CKPCET Accounts & Finance Office</p>
+        <p>Portal Generated Fee Receipt</p>
+        <p>CKPCET Accounts &amp; Finance Office</p>
       </div>
       <div style="text-align: right;">
-        <p>Authorized Cashier Seal</p>
-        <strong>[Accounts Department, CKPCET]</strong>
+        <p>Record Reference</p>
+        <strong>${feeDetails.receiptNo || "-"}</strong>
       </div>
     </div>
   </div>
 </body>
 </html>`;
 
-  downloadBlob(`CKPCET_Fee_Receipt_${feeDetails.enrollment}_${feeDetails.semester.replace(/\s+/g, '_')}.html`, htmlContent);
+  downloadBlob(`CKPCET_Fee_Receipt_${feeDetails.enrollment || "student"}_${String(feeDetails.semester || "term").replace(/\s+/g, '_')}.html`, htmlContent);
 }
 
 export function downloadStudentIDCard(student = {
@@ -253,99 +243,76 @@ export function downloadStudentIDCard(student = {
   downloadBlob(`CKPCET_Student_ID_${student.enrollment}.html`, htmlContent);
 }
 
-export function downloadTimetableSheet(day = "Monday to Saturday") {
+export function downloadTimetableSheet({
+  day = "All",
+  department = "Information Technology",
+  semester = "Semester 5",
+  schedule = [],
+} = {}) {
+  const daysToRender = Array.isArray(schedule) ? schedule : [];
+  const rowsHtml = daysToRender
+    .map((d) => {
+      if (!d.classes || d.classes.length === 0) {
+        return `<tr><td><strong>${d.day}</strong></td><td colspan="4">No scheduled classes</td></tr>`;
+      }
+      return d.classes
+        .map(
+          (c, idx) => `
+          <tr>
+            ${idx === 0 ? `<td rowspan="${d.classes.length}"><strong>${d.day}</strong></td>` : ""}
+            <td>${c.time}</td>
+            <td><strong>${c.subject}</strong></td>
+            <td>${c.faculty}</td>
+            <td>${c.room}</td>
+          </tr>`
+        )
+        .join("");
+    })
+    .join("");
+
   const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Semester 5 Timetable - CKPCET IT</title>
+  <title>${semester} Timetable - ${department}</title>
   <style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 30px; color: #1e293b; }
-    .header { text-align: center; border-bottom: 2px solid #0f3460; padding-bottom: 15px; margin-bottom: 20px; }
-    .header h1 { margin: 0; color: #0f3460; font-size: 22px; }
+    .header { text-align: center; border-bottom: 2px solid #0b3c7a; padding-bottom: 15px; margin-bottom: 20px; }
+    .header h1 { margin: 0; color: #0b3c7a; font-size: 20px; }
     .header p { margin: 5px 0 0; color: #64748b; font-size: 14px; }
     table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
-    th { background: #0f3460; color: #fff; padding: 10px; text-align: center; }
-    td { padding: 10px; border: 1px solid #cbd5e1; text-align: center; }
+    th { background: #0b3c7a; color: #fff; padding: 10px; text-align: left; }
+    td { padding: 10px; border: 1px solid #cbd5e1; vertical-align: top; }
     tr:nth-child(even) { background: #f8fafc; }
-    .lab { background: #e0f2fe; font-weight: bold; color: #0369a1; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h1>C.K. Pithawala College of Engineering & Technology, Surat</h1>
-    <p>Department of Information Technology · Class Timetable (Semester 5 - Div A) · 2026-27</p>
+    <h1>C.K. Pithawala College of Engineering &amp; Technology, Surat</h1>
+    <p>${department} · Class Timetable (${semester} — Filter: ${day})</p>
   </div>
 
   <table>
     <thead>
       <tr>
-        <th>Day / Time</th>
-        <th>09:00 - 10:00 AM</th>
-        <th>10:00 - 11:00 AM</th>
-        <th>11:15 - 12:15 PM</th>
-        <th>12:15 - 01:15 PM</th>
-        <th>01:45 - 03:45 PM (Practical Labs)</th>
+        <th>Day</th>
+        <th>Time Slot</th>
+        <th>Subject</th>
+        <th>Faculty</th>
+        <th>Room / Lab</th>
       </tr>
     </thead>
     <tbody>
-      <tr>
-        <td><strong>Monday</strong></td>
-        <td>Advanced DBMS (Room 301)</td>
-        <td>Web App Dev (Room 301)</td>
-        <td>Computer Graphics</td>
-        <td>Algorithm Design</td>
-        <td class="lab">ADBMS Lab (Lab 402 - Prof. Rajesh)</td>
-      </tr>
-      <tr>
-        <td><strong>Tuesday</strong></td>
-        <td>Algorithm Design (Room 301)</td>
-        <td>Data Science (Room 301)</td>
-        <td>Advanced DBMS</td>
-        <td>Library / Mentoring</td>
-        <td class="lab">WAD React Lab (Lab 201 - Prof. Sneha)</td>
-      </tr>
-      <tr>
-        <td><strong>Wednesday</strong></td>
-        <td>Web App Dev (Room 301)</td>
-        <td>Computer Graphics</td>
-        <td>Data Science</td>
-        <td>Advanced DBMS</td>
-        <td class="lab">Computer Graphics Lab (Lab 305)</td>
-      </tr>
-      <tr>
-        <td><strong>Thursday</strong></td>
-        <td>Algorithm Design</td>
-        <td>Advanced DBMS</td>
-        <td>Web App Dev</td>
-        <td>Open Elective</td>
-        <td class="lab">Project Guidance & Innovation Lab</td>
-      </tr>
-      <tr>
-        <td><strong>Friday</strong></td>
-        <td>Data Science</td>
-        <td>Computer Graphics</td>
-        <td>Web App Dev</td>
-        <td>Algorithm Design</td>
-        <td class="lab">AI / ML Seminar & Coding Practice</td>
-      </tr>
-      <tr>
-        <td><strong>Saturday</strong></td>
-        <td>Remedial / Doubt Session</td>
-        <td>Placement Prep (Aptitude)</td>
-        <td>Sports / Extra-Curricular</td>
-        <td>-</td>
-        <td>-</td>
-      </tr>
+      ${rowsHtml || '<tr><td colspan="5">No schedule available</td></tr>'}
     </tbody>
   </table>
 </body>
 </html>`;
 
-  downloadBlob(`CKPCET_IT_Sem5_Class_Timetable.html`, htmlContent);
+  downloadBlob(`CKPCET_Class_Timetable_${String(day).replace(/\s+/g, "_")}.html`, htmlContent);
 }
 
-export function downloadNoticeFile(title, category = "General", content = "") {
+export function downloadNoticeFile(title, category = "General", content = "", refNo = "", dateLabel = "") {
   const htmlContent = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -353,31 +320,30 @@ export function downloadNoticeFile(title, category = "General", content = "") {
   <title>${title}</title>
   <style>
     body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px; color: #1e293b; line-height: 1.6; }
-    .header { text-align: center; border-bottom: 2px solid #0f3460; padding-bottom: 15px; margin-bottom: 20px; }
-    .header h1 { margin: 0; color: #0f3460; font-size: 20px; }
-    .meta { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #64748b; background: #f8fafc; padding: 10px 15px; border-radius: 6px; }
-    .title { color: #e94560; font-size: 18px; margin-bottom: 15px; }
-    .content { font-size: 15px; margin-bottom: 30px; }
-    .footer { border-top: 1px solid #cbd5e1; padding-top: 15px; text-align: right; font-weight: bold; color: #0f3460; font-size: 13px; }
+    .header { text-align: center; border-bottom: 2px solid #0b3c7a; padding-bottom: 15px; margin-bottom: 20px; }
+    .header h1 { margin: 0; color: #0b3c7a; font-size: 20px; }
+    .meta { display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 13px; color: #64748b; background: #f8fafc; padding: 10px 15px; border-radius: 6px; flex-wrap: wrap; gap: 8px; }
+    .title { color: #0b3c7a; font-size: 18px; margin-bottom: 15px; }
+    .content { font-size: 15px; margin-bottom: 30px; white-space: pre-line; }
+    .footer { border-top: 1px solid #cbd5e1; padding-top: 15px; text-align: right; font-weight: bold; color: #0b3c7a; font-size: 13px; }
   </style>
 </head>
 <body>
   <div class="header">
-    <h1>C.K. Pithawala College of Engineering & Technology, Surat</h1>
-    <p>Official Institutional Circular / Bulletin Notice</p>
+    <h1>C.K. Pithawala College of Engineering &amp; Technology, Surat</h1>
+    <p>Student Portal Notice Bulletin</p>
   </div>
   <div class="meta">
     <div><strong>Category:</strong> ${category}</div>
-    <div><strong>Date:</strong> ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
-    <div><strong>Ref No:</strong> CKPCET/NOT/${Math.floor(1000 + Math.random() * 9000)}</div>
+    <div><strong>Date:</strong> ${dateLabel || new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+    ${refNo ? `<div><strong>Ref No:</strong> ${refNo}</div>` : ""}
   </div>
   <h2 class="title">${title}</h2>
   <div class="content">
-    <p>${content || "This is an official notice released by the College Administration / Gujarat Technological University for all students and faculty members. Please take note of the deadlines, schedules, and compliance requirements as described."}</p>
-    <p>For inquiries, kindly contact the Departmental Head or the Principal Office during working hours (8:30 AM – 4:10 PM).</p>
+    <p>${content || ""}</p>
   </div>
   <div class="footer">
-    By Order,<br>Principal & Administrative Officer,<br>CKPCET Surat
+    CKPCET Notice Archive
   </div>
 </body>
 </html>`;

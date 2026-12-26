@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import DashboardLayout from "./DashboardLayout";
 import studentMenu from "../data/studentMenu";
+import "../pages/student/studentShared.css";
 
 function getResolvedStudentName() {
   try {

@@ -17,7 +17,7 @@ export const verifyToken = (req, res, next) => {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || "ckpcet_super_secret_jwt_key_gtu_009_2026");
     const user = campusStore.findUserById(decoded.id);
 
-    if (!user) {
+    if (!user || (decoded.role && user.role !== decoded.role)) {
       return res.status(401).json({
         success: false,
         message: "User session expired or user record not found.",

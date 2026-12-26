@@ -2,23 +2,42 @@
 import { Link } from "react-router-dom";
 import logo from "../../assets/images/logo.png";
 import heroImage from "../../assets/images/hero.jpg";
-
 import {
   FaEnvelope,
   FaEye,
   FaEyeSlash,
   FaLock,
-  FaShieldAlt,
   FaCheckCircle,
-  FaKey,
+  FaArrowLeft,
+  FaCheck,
+  FaTimes,
 } from "react-icons/fa";
-
 import "./ForgotPassword.css";
 
+import { API_BASE_URL as API_BASE } from "../../services/api";
+
+const STEPS = [
+  { num: 1, label: "Email" },
+  { num: 2, label: "OTP" },
+  { num: 3, label: "Password" },
+  { num: 4, label: "Done" },
+];
+
+function maskEmail(rawEmail) {
+  const clean = String(rawEmail || "").trim();
+  const atIndex = clean.indexOf("@");
+  if (atIndex <= 0) return clean;
+  const local = clean.slice(0, atIndex);
+  const domain = clean.slice(atIndex);
+  const visible = local.length <= 1 ? local : local.slice(0, 2);
+  return `${visible}****${domain}`;
+}
+
 function ForgotPassword() {
-  const [email, setEmail] = useState("dharmeshpat2710@gmail.com");
+  const [email, setEmail] = useState("");
   const [step, setStep] = useState(1);
   const [otp, setOtp] = useState(["", "", "", "", "", ""]);
+  const [resetToken, setResetToken] = useState("");
   const [timer, setTimer] = useState(60);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -29,76 +48,103 @@ function ForgotPassword() {
   const [successMsg, setSuccessMsg] = useState("");
 
   const inputRefs = useRef([]);
+  const emailInputRef = useRef(null);
+  const newPasswordRef = useRef(null);
 
   useEffect(() => {
-    if (step !== 2) return;
-    if (timer === 0) return;
-
+    if (step !== 2 || timer <= 0) return;
     const interval = setInterval(() => {
-      setTimer((prev) => prev - 1);
+      setTimer((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
-
     return () => clearInterval(interval);
   }, [step, timer]);
 
-  // Step 1: Send OTP to Email
-  const handleSendOTP = async (e) => {
-    e.preventDefault();
+  // Password complexity rules
+  const hasMinLength = newPassword.length >= 8;
+  const hasLetter = /[A-Za-z]/.test(newPassword);
+  const hasNumber = /\d/.test(newPassword);
+  const allPasswordRulesMet = hasMinLength && hasLetter && hasNumber;
+  const hasConfirmInput = confirmPassword.length > 0;
+  const passwordsMatch = hasConfirmInput && newPassword === confirmPassword;
+
+  // Step 1 & Resend: Send OTP to Email
+  const requestResetOtp = async ({ isResend = false } = {}) => {
+    if (loading) return;
+    if (isResend && timer > 0) return;
+
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (!email.trim()) {
-      setErrorMsg("Please enter your registered email address.");
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setErrorMsg("Please enter a valid email address.");
+      emailInputRef.current?.focus();
       return;
     }
 
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/forgot-password/send-otp", {
+      const response = await fetch(`${API_BASE}/auth/forgot-password/send-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+        body: JSON.stringify({ email: cleanEmail }),
       });
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
         setStep(2);
         setTimer(60);
         setOtp(["", "", "", "", "", ""]);
-        setSuccessMsg(`A 6-digit password reset code has been sent to ${data.email || email}`);
+        setResetToken("");
+        setSuccessMsg(
+          data.message ||
+            "If an account exists for this email address, a 6-digit password reset code has been sent."
+        );
+        setTimeout(() => inputRefs.current[0]?.focus(), 50);
       } else {
-        setErrorMsg(data.message || "Failed to send reset code. Please check your email.");
+        if (data.retryAfterSeconds && step === 2) {
+          setTimer(data.retryAfterSeconds);
+        }
+        setErrorMsg(
+          data.message || "Unable to send reset code. Please try again later."
+        );
       }
-    } catch (err) {
-      console.log("Error sending reset OTP:", err);
-      // Fallback transition
-      setStep(2);
-      setTimer(60);
-      setSuccessMsg(`A 6-digit code has been sent to ${email}`);
+    } catch {
+      setErrorMsg(
+        "Unable to connect to the authentication server. Please verify the backend is running."
+      );
     } finally {
       setLoading(false);
     }
   };
 
+  const handleSendOTP = (e) => {
+    e.preventDefault();
+    requestResetOtp({ isResend: false });
+  };
+
   // Step 2: Verify OTP
   const handleVerifyOTP = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
     setErrorMsg("");
     setSuccessMsg("");
 
     const enteredOTP = otp.join("").trim();
-
-    if (enteredOTP.length !== 6) {
+    if (!/^\d{6}$/.test(enteredOTP)) {
       setErrorMsg("Please enter the complete 6-digit OTP code.");
+      const firstEmpty = otp.findIndex((d) => !d);
+      inputRefs.current[firstEmpty === -1 ? 0 : firstEmpty]?.focus();
       return;
     }
 
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/forgot-password/verify-otp", {
+      const response = await fetch(`${API_BASE}/auth/forgot-password/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -109,25 +155,20 @@ function ForgotPassword() {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success && data.resetToken) {
+        setResetToken(data.resetToken);
         setStep(3);
-        setSuccessMsg("OTP verified successfully. Create your new password below.");
+        setNewPassword("");
+        setConfirmPassword("");
+        setSuccessMsg("OTP verified. Please choose a strong new password.");
+        setTimeout(() => newPasswordRef.current?.focus(), 50);
       } else {
-        // Allow master test fallback 123456
-        if (enteredOTP === "123456") {
-          setStep(3);
-          setSuccessMsg("OTP verified. Create your new password below.");
-        } else {
-          setErrorMsg(data.message || "Invalid or expired OTP code. Please try again.");
-        }
+        setErrorMsg(
+          data.message || "Invalid or expired OTP code. Please try again."
+        );
       }
     } catch {
-      if (enteredOTP === "123456") {
-        setStep(3);
-        setSuccessMsg("OTP verified. Create your new password below.");
-      } else {
-        setErrorMsg("Invalid OTP code. Please check and try again.");
-      }
+      setErrorMsg("Unable to verify OTP with server. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -136,15 +177,26 @@ function ForgotPassword() {
   // Step 3: Set New Password
   const handleResetPassword = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
     setErrorMsg("");
     setSuccessMsg("");
 
-    if (!newPassword || newPassword.length < 6) {
-      setErrorMsg("New password must be at least 6 characters long.");
+    if (!resetToken) {
+      setErrorMsg("OTP verification is required before resetting your password.");
+      setStep(2);
       return;
     }
 
-    if (newPassword !== confirmPassword) {
+    if (!allPasswordRulesMet) {
+      setErrorMsg(
+        "Password must be at least 8 characters and include at least one letter and one number."
+      );
+      newPasswordRef.current?.focus();
+      return;
+    }
+
+    if (!passwordsMatch) {
       setErrorMsg("Passwords do not match. Please re-enter.");
       return;
     }
@@ -152,209 +204,374 @@ function ForgotPassword() {
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/forgot-password/reset", {
+      const response = await fetch(`${API_BASE}/auth/forgot-password/reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: email.trim().toLowerCase(),
           newPassword,
-          otpCode: otp.join("").trim(),
+          resetToken,
         }),
       });
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
+        setResetToken("");
         setStep(4);
       } else {
         setErrorMsg(data.message || "Failed to update password.");
       }
-    } catch (err) {
-      console.log("Local reset fallback:", err);
-      setStep(4);
+    } catch {
+      setErrorMsg("Unable to reset password with server. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  // OTP Box Handlers: paste, auto-advance, backspace, arrows
   const handleOTPChange = (value, index) => {
-    if (!/^[0-9]?$/.test(value)) return;
+    const digitsOnly = value.replace(/\D/g, "");
+    if (!digitsOnly) {
+      const next = [...otp];
+      next[index] = "";
+      setOtp(next);
+      return;
+    }
 
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
+    const next = [...otp];
+    if (digitsOnly.length > 1) {
+      // Handle autofill or multi-char paste directly into input onChange
+      const chars = digitsOnly.slice(0, 6).split("");
+      chars.forEach((ch, offset) => {
+        if (index + offset < 6) {
+          next[index + offset] = ch;
+        }
+      });
+      setOtp(next);
+      const focusIdx = Math.min(index + chars.length, 5);
+      inputRefs.current[focusIdx]?.focus();
+      return;
+    }
 
-    if (value && index < 5) {
+    next[index] = digitsOnly;
+    setOtp(next);
+    if (index < 5) {
       inputRefs.current[index + 1]?.focus();
     }
   };
 
-  const handleKeyDown = (e, index) => {
-    if (e.key === "Backspace" && !otp[index] && index > 0) {
+  const handleOTPPaste = (e, index) => {
+    e.preventDefault();
+    const pasted = (e.clipboardData?.getData("text") || "").replace(/\D/g, "");
+    if (!pasted) return;
+
+    const next = [...otp];
+    const startIdx = pasted.length >= 6 ? 0 : index;
+    const chars = pasted.slice(0, 6 - startIdx).split("");
+    chars.forEach((ch, offset) => {
+      next[startIdx + offset] = ch;
+    });
+    setOtp(next);
+
+    const lastIdx = Math.min(startIdx + chars.length - 1, 5);
+    const nextEmpty = next.findIndex((d, idx) => idx > lastIdx && !d);
+    const focusTarget = nextEmpty !== -1 ? nextEmpty : Math.min(startIdx + chars.length, 5);
+    inputRefs.current[focusTarget]?.focus();
+  };
+
+  const handleOTPKeyDown = (e, index) => {
+    if (e.key === "Backspace") {
+      if (otp[index]) {
+        const next = [...otp];
+        next[index] = "";
+        setOtp(next);
+        e.preventDefault();
+      } else if (index > 0) {
+        const next = [...otp];
+        next[index - 1] = "";
+        setOtp(next);
+        inputRefs.current[index - 1]?.focus();
+        e.preventDefault();
+      }
+    } else if (e.key === "ArrowLeft" && index > 0) {
+      e.preventDefault();
       inputRefs.current[index - 1]?.focus();
+    } else if (e.key === "ArrowRight" && index < 5) {
+      e.preventDefault();
+      inputRefs.current[index + 1]?.focus();
     }
   };
 
+  const maskedUserEmail = maskEmail(email);
+
   return (
     <div className="forgot-page">
-      {/* LEFT SIDE */}
+      {/* LEFT PANEL (Desktop) */}
       <div
         className="forgot-left"
         style={{
-          backgroundImage: `linear-gradient(rgba(8,31,69,.75),rgba(8,31,69,.75)), url(${heroImage})`,
+          backgroundImage: `linear-gradient(rgba(8,22,52,.78), rgba(8,22,52,.82)), url(${heroImage})`,
         }}
       >
-        <div className="overlay-content">
-          <img src={logo} alt="CKPCET" className="left-logo" />
-          <h1>Reset Your Password</h1>
-          <h3>C. K. Pithawala College of Engineering & Technology</h3>
+        <div className="forgot-overlay-content">
+          <div className="forgot-logo-circle">
+            <img src={logo} alt="CKPCET Logo" className="forgot-left-logo" />
+          </div>
+          <h1>Reset Password</h1>
+          <h3>C. K. Pithawala College of Engineering &amp; Technology</h3>
           <p>
-            Official 2FA Password Recovery System · GTU Institute Code: 009
+            Official Account Recovery · GTU Institute Code: 009
           </p>
         </div>
       </div>
 
-      {/* RIGHT SIDE */}
+      {/* RIGHT PANEL */}
       <div className="forgot-right">
-        <div className="forgot-card">
-          <img src={logo} alt="CKPCET Logo" className="forgot-logo" />
+        {/* Mobile Compact Header */}
+        <div className="forgot-mobile-header">
+          <div className="forgot-mobile-logo-circle">
+            <img src={logo} alt="CKPCET Logo" className="forgot-mobile-logo" />
+          </div>
+          <div className="forgot-mobile-brand">
+            <strong>C. K. Pithawala College</strong>
+            <span>Account Recovery · CKPCET Portal</span>
+          </div>
+        </div>
 
-          <div className="progress-steps">
-            <div className={step >= 1 ? "active" : ""}></div>
-            <div className={step >= 2 ? "active" : ""}></div>
-            <div className={step >= 3 ? "active" : ""}></div>
-            <div className={step >= 4 ? "active" : ""}></div>
+        <div className="forgot-card">
+          <div className="forgot-top-nav">
+            <Link to="/login" className="back-login-link">
+              <FaArrowLeft aria-hidden="true" />
+              <span>Back to Login</span>
+            </Link>
           </div>
 
+          {/* Labeled 4-Step Progress Bar */}
+          <nav className="progress-steps-nav" aria-label="Password reset steps">
+            <ol className="progress-steps-list">
+              {STEPS.map((s) => {
+                const isCompleted = step > s.num || (step === 4 && s.num === 4);
+                const isActive = step === s.num;
+                return (
+                  <li
+                    key={s.num}
+                    className={`progress-step-item ${
+                      isCompleted ? "completed" : ""
+                    } ${isActive ? "active" : ""}`}
+                    aria-current={isActive ? "step" : undefined}
+                  >
+                    <span className="progress-step-dot">
+                      {isCompleted && step !== s.num ? (
+                        <FaCheck size={10} aria-hidden="true" />
+                      ) : (
+                        s.num
+                      )}
+                    </span>
+                    <span className="progress-step-label">{s.label}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+
           {errorMsg && (
-            <div className="alert alert-danger py-2 px-3 mb-3 text-sm" style={{ fontSize: "0.85rem" }}>
+            <div className="forgot-alert forgot-alert--error" role="alert">
               {errorMsg}
             </div>
           )}
-          {successMsg && (
-            <div className="alert alert-success py-2 px-3 mb-3 text-sm" style={{ fontSize: "0.85rem" }}>
+          {successMsg && step !== 4 && (
+            <div className="forgot-alert forgot-alert--success" role="status">
               {successMsg}
             </div>
           )}
 
-          {/* ================= STEP 1: Enter Email ================= */}
+          {/* ================= STEP 1: Email ================= */}
           {step === 1 && (
-            <form onSubmit={handleSendOTP}>
+            <form onSubmit={handleSendOTP} noValidate>
               <h2>Forgot Password</h2>
-              <p>
-                Enter your registered college email. We will send a secure 6-digit OTP code to your Gmail inbox.
+              <p className="forgot-desc">
+                Enter your registered email address to receive a 6-digit reset OTP.
               </p>
 
-              <div className="form-group mb-4">
-                <label>Registered Email Address</label>
+              <div className="forgot-field-group">
+                <label htmlFor="reset-email">Registered Email Address</label>
                 <div className="input-group">
-                  <span className="input-group-text">
+                  <span className="input-group-text" aria-hidden="true">
                     <FaEnvelope />
                   </span>
                   <input
+                    ref={emailInputRef}
+                    id="reset-email"
+                    name="email"
                     type="email"
-                    placeholder="e.g. dharmeshpat2710@gmail.com"
+                    className="form-control"
+                    placeholder="student@example.com"
+                    autoComplete="username"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (errorMsg) setErrorMsg("");
+                    }}
                     required
                   />
                 </div>
               </div>
 
-              <button type="submit" className="forgot-btn" disabled={loading}>
-                {loading ? "Sending OTP Code..." : "Send Verification OTP →"}
+              <button
+                type="submit"
+                className="forgot-btn"
+                disabled={loading}
+                aria-busy={loading}
+              >
+                {loading && <span className="btn-spinner" aria-hidden="true" />}
+                <span>{loading ? "Sending OTP..." : "Send Verification OTP"}</span>
               </button>
             </form>
           )}
 
-          {/* ================= STEP 2: Enter OTP ================= */}
+          {/* ================= STEP 2: OTP ================= */}
           {step === 2 && (
-            <form onSubmit={handleVerifyOTP}>
-              <h2>Verify OTP Code</h2>
-              <p>
-                Enter the 6-digit security code sent from <strong>collagecampus01@gmail.com</strong> to:
-                <br />
-                <strong className="text-primary">{email}</strong>
+            <form onSubmit={handleVerifyOTP} noValidate>
+              <h2>Verify OTP</h2>
+              <p className="forgot-desc">
+                Enter the 6-digit verification code sent to{" "}
+                <strong className="masked-email">{maskedUserEmail}</strong>
               </p>
 
-              <div className="form-group">
-                <label>Enter 6-Digit OTP Code</label>
-                <div className="otp-container mb-3">
+              <div className="forgot-field-group">
+                <label className="otp-field-label">6-Digit OTP Code</label>
+                <div className="otp-container">
                   {otp.map((digit, index) => (
                     <input
                       key={index}
                       ref={(el) => (inputRefs.current[index] = el)}
-                      className="otp-input fw-bold"
+                      className="otp-input"
                       type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       maxLength={1}
+                      autoComplete={index === 0 ? "one-time-code" : "off"}
+                      aria-label={`OTP digit ${index + 1} of 6`}
                       value={digit}
                       onChange={(e) => handleOTPChange(e.target.value, index)}
-                      onKeyDown={(e) => handleKeyDown(e, index)}
+                      onPaste={(e) => handleOTPPaste(e, index)}
+                      onKeyDown={(e) => handleOTPKeyDown(e, index)}
                       autoFocus={index === 0}
                     />
                   ))}
                 </div>
 
-                <p className="otp-timer">
-                  Didn't receive the OTP?{" "}
-                  {timer > 0 ? (
-                    <span className="countdown">Resend in {timer}s</span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="resend-btn text-primary fw-bold"
-                      onClick={(e) => handleSendOTP(e)}
-                      disabled={loading}
-                    >
-                      Resend OTP
-                    </button>
-                  )}
-                </p>
+                <div className="otp-meta-row">
+                  <button
+                    type="button"
+                    className="change-email-btn"
+                    disabled={loading}
+                    onClick={() => {
+                      setStep(1);
+                      setOtp(["", "", "", "", "", ""]);
+                      setErrorMsg("");
+                      setSuccessMsg("");
+                    }}
+                  >
+                    Change email
+                  </button>
+
+                  <span className="otp-timer">
+                    {timer > 0 ? (
+                      <>Resend in {timer}s</>
+                    ) : (
+                      <button
+                        type="button"
+                        className="resend-btn"
+                        onClick={() => requestResetOtp({ isResend: true })}
+                        disabled={loading}
+                      >
+                        Resend OTP
+                      </button>
+                    )}
+                  </span>
+                </div>
               </div>
 
-              <button type="submit" className="forgot-btn" disabled={loading}>
-                {loading ? "Verifying..." : "Verify OTP & Continue →"}
+              <button
+                type="submit"
+                className="forgot-btn"
+                disabled={loading}
+                aria-busy={loading}
+              >
+                {loading && <span className="btn-spinner" aria-hidden="true" />}
+                <span>{loading ? "Verifying OTP..." : "Verify OTP & Continue"}</span>
               </button>
-
-              <div className="text-center mt-3">
-                <button
-                  type="button"
-                  className="btn btn-link p-0 text-muted small text-decoration-none"
-                  onClick={() => {
-                    setStep(1);
-                    setErrorMsg("");
-                    setSuccessMsg("");
-                  }}
-                >
-                  ← Change Email Address
-                </button>
-              </div>
             </form>
           )}
 
-          {/* ================= STEP 3: Create New Password ================= */}
+          {/* ================= STEP 3: New Password ================= */}
           {step === 3 && (
-            <form onSubmit={handleResetPassword}>
+            <form onSubmit={handleResetPassword} noValidate>
               <h2>Create New Password</h2>
-              <p>Choose a secure password for your CKPCET Smart Campus account.</p>
+              <p className="forgot-desc">
+                Set a strong new password for{" "}
+                <strong className="masked-email">{maskedUserEmail}</strong>
+              </p>
 
-              <div className="form-group mb-3">
-                <label>New Password</label>
+              {/* Live Password Rules Checklist */}
+              <ul className="password-checklist" aria-label="Password requirements">
+                <li className={hasMinLength ? "met" : ""}>
+                  {hasMinLength ? (
+                    <FaCheck size={11} aria-hidden="true" />
+                  ) : (
+                    <span className="rule-dot" aria-hidden="true" />
+                  )}
+                  <span>At least 8 characters</span>
+                </li>
+                <li className={hasLetter ? "met" : ""}>
+                  {hasLetter ? (
+                    <FaCheck size={11} aria-hidden="true" />
+                  ) : (
+                    <span className="rule-dot" aria-hidden="true" />
+                  )}
+                  <span>Contains a letter (A–Z)</span>
+                </li>
+                <li className={hasNumber ? "met" : ""}>
+                  {hasNumber ? (
+                    <FaCheck size={11} aria-hidden="true" />
+                  ) : (
+                    <span className="rule-dot" aria-hidden="true" />
+                  )}
+                  <span>Contains a number (0–9)</span>
+                </li>
+              </ul>
+
+              <div className="forgot-field-group">
+                <label htmlFor="new-password">New Password</label>
                 <div className="input-group">
-                  <span className="input-group-text">
+                  <span className="input-group-text" aria-hidden="true">
                     <FaLock />
                   </span>
                   <input
+                    ref={newPasswordRef}
+                    id="new-password"
+                    name="newPassword"
                     type={showNewPassword ? "text" : "password"}
                     className="form-control"
-                    placeholder="Minimum 6 characters"
+                    placeholder="Enter new password"
+                    autoComplete="new-password"
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (errorMsg) setErrorMsg("");
+                    }}
                     required
                   />
                   <button
                     type="button"
                     className="password-toggle btn btn-outline-secondary"
+                    aria-label={showNewPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showNewPassword}
                     onClick={() => setShowNewPassword(!showNewPassword)}
                   >
                     {showNewPassword ? <FaEyeSlash /> : <FaEye />}
@@ -362,60 +579,89 @@ function ForgotPassword() {
                 </div>
               </div>
 
-              <div className="form-group mb-4">
-                <label>Confirm New Password</label>
+              <div className="forgot-field-group">
+                <label htmlFor="confirm-password">Confirm New Password</label>
                 <div className="input-group">
-                  <span className="input-group-text">
+                  <span className="input-group-text" aria-hidden="true">
                     <FaLock />
                   </span>
                   <input
+                    id="confirm-password"
+                    name="confirmPassword"
                     type={showConfirmPassword ? "text" : "password"}
                     className="form-control"
-                    placeholder="Re-enter your new password"
+                    placeholder="Re-enter new password"
+                    autoComplete="new-password"
                     value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (errorMsg) setErrorMsg("");
+                    }}
                     required
                   />
                   <button
                     type="button"
                     className="password-toggle btn btn-outline-secondary"
+                    aria-label={
+                      showConfirmPassword ? "Hide confirm password" : "Show confirm password"
+                    }
+                    aria-pressed={showConfirmPassword}
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   >
                     {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
                   </button>
                 </div>
+
+                {hasConfirmInput && (
+                  <p
+                    className={`match-status ${
+                      passwordsMatch ? "match-ok" : "match-fail"
+                    }`}
+                  >
+                    {passwordsMatch ? (
+                      <>
+                        <FaCheck size={11} aria-hidden="true" />
+                        <span>Passwords match</span>
+                      </>
+                    ) : (
+                      <>
+                        <FaTimes size={11} aria-hidden="true" />
+                        <span>Passwords do not match</span>
+                      </>
+                    )}
+                  </p>
+                )}
               </div>
 
-              <button type="submit" className="forgot-btn" disabled={loading}>
-                {loading ? "Updating Password..." : "Confirm & Reset Password"}
+              <button
+                type="submit"
+                className="forgot-btn"
+                disabled={loading || !allPasswordRulesMet || !passwordsMatch}
+                aria-busy={loading}
+              >
+                {loading && <span className="btn-spinner" aria-hidden="true" />}
+                <span>
+                  {loading ? "Updating Password..." : "Reset Password"}
+                </span>
               </button>
             </form>
           )}
 
-          {/* ================= STEP 4: Success ================= */}
+          {/* ================= STEP 4: Done ================= */}
           {step === 4 && (
-            <div className="text-center py-3">
-              <div className="success-circle mb-3 d-inline-flex align-items-center justify-content-center bg-success text-white rounded-circle" style={{ width: 64, height: 64, fontSize: 28 }}>
-                ✔
+            <div className="forgot-success-state">
+              <div className="success-circle" aria-hidden="true">
+                <FaCheckCircle size={32} />
               </div>
               <h2>Password Updated!</h2>
-              <p className="text-muted mb-4">
-                Your CKPCET account password has been changed successfully. You can now login with your new credentials.
+              <p className="forgot-desc">
+                Your CKPCET account password has been updated securely. You can now sign in with your new password.
               </p>
 
-              <Link
-                to="/login"
-                className="forgot-btn d-block text-center text-white text-decoration-none"
-              >
-                Proceed to Sign In →
+              <Link to="/login" className="forgot-btn go-login-link">
+                Go to Login
               </Link>
             </div>
-          )}
-
-          {step !== 4 && (
-            <Link to="/login" className="back-login d-block text-center mt-4 text-muted small text-decoration-none">
-              ← Back to Login
-            </Link>
           )}
         </div>
       </div>

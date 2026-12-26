@@ -1,317 +1,693 @@
-import { useState, useEffect } from "react";
-import "./FacultyMarks.css";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Save,
   Download,
   Award,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
+  RefreshCw,
   Users,
   RotateCcw,
-  PlusCircle,
-  X,
   Search,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadBlob } from "../../utils/downloadHelper";
+import "./FacultyMarks.css";
 
-function getGradeInfo(marks) {
-  const m = Number(marks);
-  if (m >= 26) return { grade: "AA", gp: 10, remarks: "Outstanding" };
-  if (m >= 24) return { grade: "AB", gp: 9, remarks: "Excellent" };
-  if (m >= 21) return { grade: "BB", gp: 8, remarks: "Good" };
-  if (m >= 18) return { grade: "BC", gp: 7, remarks: "Above Average" };
-  if (m >= 15) return { grade: "CC", gp: 6, remarks: "Average" };
-  if (m >= 12) return { grade: "CD", gp: 5, remarks: "Pass" };
-  return { grade: "FF", gp: 0, remarks: "Remedial Needed" };
+function computeInternalGradeClient(score, maxMarks) {
+  if (score === "" || score === null || score === undefined) {
+    return { grade: "", gp: null, remarks: "" };
+  }
+  const m = Number(score);
+  if (!Number.isFinite(m)) return { grade: "", gp: null, remarks: "" };
+  const pct = maxMarks > 0 ? (m / maxMarks) * 100 : 0;
+  if (pct >= 85) return { grade: "AA", gp: 10, remarks: "Outstanding" };
+  if (pct >= 75) return { grade: "AB", gp: 9, remarks: "Excellent" };
+  if (pct >= 65) return { grade: "BB", gp: 8, remarks: "Good" };
+  if (pct >= 55) return { grade: "BC", gp: 7, remarks: "Above Average" };
+  if (pct >= 45) return { grade: "CC", gp: 6, remarks: "Average" };
+  if (pct >= 40) return { grade: "CD", gp: 5, remarks: "Pass" };
+  return { grade: "FF", gp: 0, remarks: "Needs Improvement" };
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function FacultyMarks() {
+  const navigate = useNavigate();
+
+  const [facultyInfo, setFacultyInfo] = useState({ name: "", department: "" });
+  const [courseOptions, setCourseOptions] = useState([]);
+  const [semesterOptions, setSemesterOptions] = useState([]);
+  const [examOptions, setExamOptions] = useState([]);
+
+  const [selectedSemesterId, setSelectedSemesterId] = useState("All");
+  const [selectedCourseCode, setSelectedCourseCode] = useState("");
+  const [selectedExamId, setSelectedExamId] = useState("");
+  const [maxMarks, setMaxMarks] = useState(30);
+
   const [students, setStudents] = useState([]);
-  const [semester, setSemester] = useState("Semester 5");
-  const [course, setCourse] = useState("Advanced DBMS (3150710)");
-  const [exam, setExam] = useState("Internal Mid-Semester");
   const [searchQuery, setSearchQuery] = useState("");
-  const [loading, setLoading] = useState(true);
+
+  const [optionsLoading, setOptionsLoading] = useState(true);
+  const [optionsError, setOptionsError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [rosterError, setRosterError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [saving, setSaving] = useState(false);
-  const [saveSuccess, setSaveSuccess] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
-  const [showAddStudentModal, setShowAddStudentModal] = useState(false);
-  const [newRoll, setNewRoll] = useState("");
-  const [newName, setNewName] = useState("");
-  const [newScore, setNewScore] = useState(25);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
-  const fetchMarks = () => {
-    setLoading(true);
-    setSaveSuccess(false);
-    const params = new URLSearchParams({ semester, course, exam });
+  const marksRequestRef = useRef(0);
 
-    fetch(`http://localhost:5000/api/faculty/marks?${params.toString()}`)
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.marks)) {
-          setStudents(data.marks);
-        }
-      })
-      .catch((err) => console.warn("Using fallback marks:", err))
-      .finally(() => setLoading(false));
-  };
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("faculty_profile");
+    navigate("/login", { replace: true });
+  }, [navigate]);
 
   useEffect(() => {
-    fetchMarks();
-  }, [semester, course, exam]);
+    const onBeforeUnload = (e) => {
+      if (hasUnsavedChanges) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedChanges]);
 
-  const handleMarksChange = (roll, val) => {
-    const num = Math.min(30, Math.max(0, Number(val) || 0));
-    setStudents(
-      students.map((s) => {
-        if (s.roll === roll) {
-          const info = getGradeInfo(num);
-          return { ...s, marks: num, grade: info.grade, gp: info.gp, remarks: info.remarks };
+  const loadOptions = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+
+    if (!token || !storedUser || storedUser.role !== "faculty") {
+      handleUnauthorized();
+      return;
+    }
+
+    setOptionsLoading(true);
+    setOptionsError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/faculty/options`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load evaluation options.");
+      }
+
+      const courses = Array.isArray(data.courses) ? data.courses : [];
+      const exams = Array.isArray(data.exams) ? data.exams : [];
+      setFacultyInfo(data.faculty || { name: "", department: "" });
+      setCourseOptions(courses);
+      setSemesterOptions(Array.isArray(data.semesters) ? data.semesters : []);
+      setExamOptions(exams);
+
+      setSelectedCourseCode((prev) => {
+        if (prev && courses.some((c) => c.id === prev)) return prev;
+        return courses[0]?.id || "";
+      });
+      setSelectedExamId((prev) => {
+        if (prev && exams.some((ex) => ex.id === prev)) return prev;
+        return exams[0]?.id || "";
+      });
+      if (exams[0]?.maxMarks) {
+        setMaxMarks(Number(exams[0].maxMarks));
+      }
+    } catch (err) {
+      setOptionsError(err.message || "Unable to connect to campus server.");
+    } finally {
+      setOptionsLoading(false);
+    }
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    loadOptions();
+  }, [loadOptions]);
+
+  const visibleCourses = courseOptions.filter(
+    (c) =>
+      selectedSemesterId === "All" ||
+      String(c.semesterNumber) === String(selectedSemesterId)
+  );
+
+  useEffect(() => {
+    if (visibleCourses.length === 0) {
+      setSelectedCourseCode("");
+      return;
+    }
+    if (!visibleCourses.some((c) => c.id === selectedCourseCode)) {
+      setSelectedCourseCode(visibleCourses[0].id);
+    }
+  }, [selectedSemesterId, courseOptions]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const fetchMarks = useCallback(async () => {
+    if (!selectedCourseCode || !selectedExamId) {
+      setStudents([]);
+      setRosterError("");
+      setLoading(false);
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    const reqId = marksRequestRef.current + 1;
+    marksRequestRef.current = reqId;
+
+    setLoading(true);
+    setRosterError("");
+    setActionError("");
+    setSaveMessage("");
+    setStudents([]);
+    setHasUnsavedChanges(false);
+
+    try {
+      const params = new URLSearchParams({
+        courseCode: selectedCourseCode,
+        examId: selectedExamId,
+      });
+
+      const res = await fetch(`${API_BASE_URL}/faculty/marks?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (reqId !== marksRequestRef.current) return;
+
+      if (res.status === 401 || res.status === 403) {
+        if (res.status === 401) {
+          handleUnauthorized();
+          return;
         }
-        return s;
-      })
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || "Access denied for this course.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success || !Array.isArray(data.marks)) {
+        throw new Error(data?.message || "Failed to load marks roster.");
+      }
+
+      setMaxMarks(Number(data.maxMarks) || 30);
+      setStudents(data.marks);
+      setHasUnsavedChanges(false);
+    } catch (err) {
+      if (reqId !== marksRequestRef.current) return;
+      setStudents([]);
+      setRosterError(err.message || "Could not load student marks.");
+    } finally {
+      if (reqId === marksRequestRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [selectedCourseCode, selectedExamId, handleUnauthorized]);
+
+  useEffect(() => {
+    if (!optionsLoading && !optionsError) {
+      fetchMarks();
+    }
+  }, [fetchMarks, optionsLoading, optionsError]);
+
+  const confirmFilterChange = (applyChange) => {
+    if (
+      hasUnsavedChanges &&
+      !window.confirm("You have unsaved marks changes. Discard changes and switch filter?")
+    ) {
+      return;
+    }
+    applyChange();
+  };
+
+  const handleMarksChange = (roll, rawValue) => {
+    setSaveMessage("");
+    setActionError("");
+
+    const trimmed = String(rawValue);
+    if (trimmed === "") {
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.roll === roll
+            ? { ...s, marks: "", grade: "", gp: null, remarks: "" }
+            : s
+        )
+      );
+      setHasUnsavedChanges(true);
+      return;
+    }
+
+    const num = Number(trimmed);
+    if (!Number.isFinite(num) || num < 0 || num > maxMarks) {
+      setActionError(`Marks must be between 0 and ${maxMarks}.`);
+      return;
+    }
+
+    const info = computeInternalGradeClient(num, maxMarks);
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.roll === roll
+          ? {
+              ...s,
+              marks: num,
+              grade: info.grade,
+              gp: info.gp,
+              remarks: info.remarks,
+            }
+          : s
+      )
     );
-    setSaveSuccess(false);
+    setHasUnsavedChanges(true);
   };
 
   const handleSaveMarks = async () => {
+    if (loading || rosterError || saving || students.length === 0) return;
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
     setSaving(true);
+    setActionError("");
+    setSaveMessage("");
+
     try {
-      const res = await fetch("http://localhost:5000/api/faculty/marks", {
+      const res = await fetch(`${API_BASE_URL}/faculty/marks`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
-          semester,
-          course,
-          exam,
+          courseCode: selectedCourseCode,
+          examId: selectedExamId,
           marksList: students,
         }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setSaveMessage(data.message || `Updated marks for ${students.length} students in ${course}.`);
-        setSaveSuccess(true);
-        setTimeout(() => setSaveSuccess(false), 5000);
-      } else {
-        alert(data.message || "Failed to save marks.");
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to save marks.");
+      }
+
+      setHasUnsavedChanges(false);
+      setSaveMessage(data.message || "Internal marks saved successfully.");
+      setTimeout(() => setSaveMessage(""), 5000);
     } catch (err) {
-      alert("Error saving marks: " + err.message);
+      setActionError(err.message || "Error saving marks.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleResetMarks = async () => {
-    if (window.confirm(`Are you sure you want to clear/reset all marks for ${course} (${exam})?`)) {
-      try {
-        const params = new URLSearchParams({ course, exam });
-        const res = await fetch(`http://localhost:5000/api/faculty/marks?${params.toString()}`, {
-          method: "DELETE",
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert(data.message || "Marks successfully cleared.");
-          fetchMarks();
-        } else {
-          alert(data.message || "Failed to reset marks.");
-        }
-      } catch (err) {
-        alert("Error resetting marks: " + err.message);
+    if (!selectedCourseCode || !selectedExamId || loading || saving) return;
+    if (
+      !window.confirm(
+        `Are you sure you want to clear all saved marks for ${selectedCourseCode}?`
+      )
+    ) {
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    setActionError("");
+    setSaveMessage("");
+
+    try {
+      const params = new URLSearchParams({
+        courseCode: selectedCourseCode,
+        examId: selectedExamId,
+      });
+      const res = await fetch(`${API_BASE_URL}/faculty/marks?${params.toString()}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to clear marks.");
+      }
+
+      setHasUnsavedChanges(false);
+      await fetchMarks();
+      setSaveMessage(data.message || "Marks cleared successfully.");
+    } catch (err) {
+      setActionError(err.message || "Error resetting marks.");
     }
   };
 
-  const handleAddCustomStudent = (e) => {
-    e.preventDefault();
-    if (!newRoll || !newName) return;
+  const selectedCourseObj = courseOptions.find((c) => c.id === selectedCourseCode);
+  const selectedExamObj = examOptions.find((e) => e.id === selectedExamId);
 
-    const info = getGradeInfo(newScore);
-    const newStudent = {
-      roll: newRoll,
-      name: newName,
-      marks: Number(newScore),
-      maxMarks: 30,
-      grade: info.grade,
-      gp: info.gp,
-      remarks: info.remarks,
-    };
+  const handleDownloadReport = () => {
+    if (!selectedCourseObj) return;
+    const courseLabel = `${selectedCourseObj.name} (${selectedCourseObj.code})`;
+    const semLabel = selectedCourseObj.semesterLabel || "";
+    const examLabel = selectedExamObj?.label || "";
+    const facLabel = facultyInfo.name || "Faculty";
 
-    setStudents([newStudent, ...students]);
-    setShowAddStudentModal(false);
-    setNewRoll("");
-    setNewName("");
-    setNewScore(25);
-  };
+    const rowsHtml = students
+      .map((s) => {
+        const displayScore =
+          s.marks === "" || s.marks === null || s.marks === undefined ? "-" : s.marks;
+        const displayGrade = s.grade || "-";
+        const displayGp =
+          s.gp === null || s.gp === undefined ? "-" : `${s.gp} / 10`;
+        const displayRemarks = s.remarks || "-";
 
-  const handleExportMarks = () => {
-    const html = `<!DOCTYPE html><html><head><title>Marks Statement - ${course}</title><style>body{font-family:sans-serif;padding:30px;line-height:1.6;}table{width:100%;border-collapse:collapse;margin-top:15px;}th,td{border:1px solid #ccc;padding:8px;text-align:center;}th{background:#0f3460;color:#fff;}h2,h3{color:#0f3460;margin:4px 0;}</style></head><body><h2>C.K. Pithawala College of Engineering & Technology</h2><h3>Continuous Evaluation Marksheet — GTU Institute 009</h3><p><strong>Course:</strong> ${course} | <strong>Semester:</strong> ${semester} | <strong>Exam:</strong> ${exam}</p><table><thead><tr><th>Enrollment</th><th>Student Name</th><th>Marks (/30)</th><th>GTU Grade</th><th>Points</th><th>Remarks</th></tr></thead><tbody>${students.map(s => `<tr><td>${s.roll}</td><td>${s.name}</td><td><strong>${s.marks}</strong></td><td>${s.grade}</td><td>${s.gp}</td><td>${s.remarks}</td></tr>`).join('')}</tbody></table></body></html>`;
-    downloadBlob(`Marks_Statement_${course.substring(0, 15).replace(/\s+/g, '_')}_${semester}.html`, html);
+        return `<tr>
+          <td>${escapeHtml(s.roll)}</td>
+          <td>${escapeHtml(s.name)}</td>
+          <td><strong>${escapeHtml(displayScore)}</strong> / ${escapeHtml(maxMarks)}</td>
+          <td>${escapeHtml(displayGrade)}</td>
+          <td>${escapeHtml(displayGp)}</td>
+          <td>${escapeHtml(displayRemarks)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Internal Marks Report - ${escapeHtml(selectedCourseObj.code)}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 30px; line-height: 1.6; color: #0f172a; }
+    h2, h3 { color: #0b3c7a; margin: 4px 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+    th, td { border: 1px solid #cbd5e1; padding: 8px 10px; text-align: left; }
+    th { background: #0b3c7a; color: #ffffff; }
+  </style>
+</head>
+<body>
+  <h2>C.K. Pithawala College of Engineering &amp; Technology</h2>
+  <h3>Internal Evaluation Marks Report (Unofficial)</h3>
+  <p><strong>Course:</strong> ${escapeHtml(courseLabel)} | <strong>${escapeHtml(semLabel)}</strong> | <strong>Component:</strong> ${escapeHtml(examLabel)}</p>
+  <p><strong>Faculty:</strong> ${escapeHtml(facLabel)}</p>
+  <table>
+    <thead>
+      <tr>
+        <th>Enrollment</th>
+        <th>Student Name</th>
+        <th>Marks</th>
+        <th>Internal Grade (Unofficial)</th>
+        <th>Internal Points</th>
+        <th>Remarks</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const safeCode = String(selectedCourseObj.code || "course").replace(/[^a-zA-Z0-9_-]/g, "_");
+    downloadBlob(`Internal_Marks_Report_${safeCode}.html`, html);
   };
 
   const filteredStudents = students.filter(
     (s) =>
-      (s.name && s.name.toLowerCase().includes(searchQuery.toLowerCase())) ||
-      (s.roll && s.roll.includes(searchQuery))
+      String(s.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(s.roll || "").includes(searchQuery)
   );
 
-  const totalMarks = students.reduce((acc, curr) => acc + Number(curr.marks || 0), 0);
-  const avgMarks = students.length > 0 ? (totalMarks / students.length).toFixed(1) : "0.0";
-  const passCount = students.filter((s) => Number(s.marks || 0) >= 12).length;
+  const gradedStudents = students.filter(
+    (s) => s.marks !== "" && s.marks !== null && s.marks !== undefined
+  );
+  const totalScored = gradedStudents.reduce((acc, s) => acc + Number(s.marks), 0);
+  const avgMarks =
+    gradedStudents.length > 0
+      ? (totalScored / gradedStudents.length).toFixed(1)
+      : "-";
+  const passCount = gradedStudents.filter(
+    (s) => Number(s.marks) >= Math.ceil(maxMarks * 0.4)
+  ).length;
+  const passRate =
+    gradedStudents.length > 0
+      ? Math.round((passCount / gradedStudents.length) * 100)
+      : 0;
 
-  return (
-    <div className="faculty-marks-page">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-        <div>
-          <p className="page-tag">FACULTY PORTAL</p>
-          <h1>Continuous Evaluation & Internal Marks</h1>
-          <span>Enter, calculate, and submit GTU 30-mark mid-term and internal assessment scores.</span>
+  const isSaveDisabled = loading || Boolean(rosterError) || saving || students.length === 0;
+
+  if (optionsLoading) {
+    return (
+      <div className="fmrk-page">
+        <div className="fmrk-state" role="status" aria-live="polite">
+          <div className="fmrk-spinner" aria-hidden="true" />
+          <h2>Loading Marks Ledger</h2>
+          <p>Retrieving your assigned courses and evaluation components...</p>
         </div>
+      </div>
+    );
+  }
 
-        <div className="d-flex gap-2 flex-wrap">
-          <button
-            type="button"
-            className="btn btn-outline-primary rounded-pill px-3 fw-bold"
-            onClick={() => setShowAddStudentModal(true)}
-          >
-            <PlusCircle size={16} className="me-1 d-inline" /> Add Student Score
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-success rounded-pill px-3 fw-bold"
-            onClick={handleExportMarks}
-          >
-            <Download size={16} className="me-1 d-inline" /> Export Marksheet
-          </button>
-
-          <button
-            type="button"
-            className="btn btn-outline-danger rounded-pill px-3 fw-bold"
-            onClick={handleResetMarks}
-            title="Reset/clear marks for this assessment"
-          >
-            <RotateCcw size={16} className="me-1 d-inline" /> Reset Marks
+  if (optionsError) {
+    return (
+      <div className="fmrk-page">
+        <div className="fmrk-state fmrk-state--error" role="alert">
+          <AlertCircle size={32} className="fmrk-state-icon--error" />
+          <h2>Could not load marks options</h2>
+          <p>{optionsError}</p>
+          <button type="button" className="fmrk-btn fmrk-btn--primary" onClick={loadOptions}>
+            <RefreshCw size={16} />
+            Try Again
           </button>
         </div>
       </div>
+    );
+  }
 
-      {saveSuccess && (
-        <div className="alert alert-success d-flex align-items-center mb-4 shadow-sm">
-          <CheckCircle2 size={24} className="me-2 flex-shrink-0 text-success" />
-          <div>
-            <strong>Marks Saved & Synchronized Successfully!</strong>
-            <div className="text-sm">
-              {saveMessage || `Updated marks for ${students.length} students in ${course} (${exam}). Class Average: ${avgMarks}/30.`}
-            </div>
-          </div>
+  return (
+    <div className="fmrk-page">
+      <header className="fmrk-header">
+        <div>
+          <p className="fmrk-kicker">FACULTY PORTAL</p>
+          <h1>Internal Evaluation &amp; Marks</h1>
+          <p className="fmrk-subtitle">
+            Enter and review unofficial internal assessment marks for your assigned courses.
+          </p>
+        </div>
+
+        <div className="fmrk-header-actions">
+          <button
+            type="button"
+            className="fmrk-btn fmrk-btn--secondary"
+            onClick={handleDownloadReport}
+            disabled={students.length === 0 || loading}
+          >
+            <Download size={16} aria-hidden="true" />
+            <span>Download Report</span>
+          </button>
+
+          <button
+            type="button"
+            className="fmrk-btn fmrk-btn--danger"
+            onClick={handleResetMarks}
+            disabled={!selectedCourseCode || loading || saving}
+          >
+            <RotateCcw size={16} aria-hidden="true" />
+            <span>Reset Marks</span>
+          </button>
+        </div>
+      </header>
+
+      {saveMessage && (
+        <div className="fmrk-banner fmrk-banner--success" role="status">
+          <CheckCircle2 size={18} />
+          <span>{saveMessage}</span>
         </div>
       )}
 
-      <div className="marks-card">
-        {/* SELECTORS ROW */}
-        <div className="row g-3 mb-4 p-3 bg-light rounded-3 border">
-          <div className="col-md-3">
-            <label className="form-label fw-semibold small">Semester</label>
+      {actionError && (
+        <div className="fmrk-banner fmrk-banner--error" role="alert">
+          <AlertCircle size={18} />
+          <span>{actionError}</span>
+        </div>
+      )}
+
+      {hasUnsavedChanges && (
+        <div className="fmrk-banner fmrk-banner--warn" role="status">
+          <AlertTriangle size={18} />
+          <span>You have unsaved marks changes. Click Save Marks Statement to persist them.</span>
+        </div>
+      )}
+
+      <div className="fmrk-card">
+        {/* FILTERS */}
+        <div className="fmrk-filters">
+          <div className="fmrk-field">
+            <label htmlFor="fmrk-sem">Semester</label>
             <select
-              className="form-select form-select-sm"
-              value={semester}
-              onChange={(e) => setSemester(e.target.value)}
+              id="fmrk-sem"
+              value={selectedSemesterId}
+              onChange={(e) => {
+                const val = e.target.value;
+                confirmFilterChange(() => setSelectedSemesterId(val));
+              }}
             >
-              <option>Semester 1</option>
-              <option>Semester 2</option>
-              <option>Semester 3</option>
-              <option>Semester 4</option>
-              <option>Semester 5</option>
-              <option>Semester 7</option>
+              <option value="All">All Semesters</option>
+              {semesterOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </div>
 
-          <div className="col-md-5">
-            <label className="form-label fw-semibold small">Subject / Course</label>
+          <div className="fmrk-field fmrk-field--wide">
+            <label htmlFor="fmrk-course">Assigned Course</label>
             <select
-              className="form-select form-select-sm"
-              value={course}
-              onChange={(e) => setCourse(e.target.value)}
+              id="fmrk-course"
+              value={selectedCourseCode}
+              onChange={(e) => {
+                const val = e.target.value;
+                confirmFilterChange(() => setSelectedCourseCode(val));
+              }}
             >
-              <option>Advanced DBMS (3150710)</option>
-              <option>Web Application Development (3150711)</option>
-              <option>Computer Graphics (3150709)</option>
-              <option>Data Science (3150713)</option>
-              <option>Information & Network Security (3170701)</option>
+              {visibleCourses.length === 0 ? (
+                <option value="">No assigned courses match filter</option>
+              ) : (
+                visibleCourses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} ({c.code})
+                  </option>
+                ))
+              )}
             </select>
           </div>
 
-          <div className="col-md-4">
-            <label className="form-label fw-semibold small">Evaluation Component</label>
+          <div className="fmrk-field">
+            <label htmlFor="fmrk-exam">Evaluation Component</label>
             <select
-              className="form-select form-select-sm"
-              value={exam}
-              onChange={(e) => setExam(e.target.value)}
+              id="fmrk-exam"
+              value={selectedExamId}
+              onChange={(e) => {
+                const val = e.target.value;
+                confirmFilterChange(() => setSelectedExamId(val));
+              }}
             >
-              <option>Internal Mid-Semester Exam (Max 30)</option>
-              <option>Continuous Internal Assessment (CIA-1)</option>
-              <option>Continuous Internal Assessment (CIA-2)</option>
-              <option>Practical Termwork & Lab Viva</option>
+              {examOptions.map((ex) => (
+                <option key={ex.id} value={ex.id}>
+                  {ex.label}
+                </option>
+              ))}
             </select>
           </div>
         </div>
 
-        {/* STATS & SEARCH BAR */}
-        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-3">
-          <div className="d-flex align-items-center gap-2 flex-wrap">
-            <Users size={18} className="text-primary" />
-            <span className="fw-semibold">Enrolled: {students.length}</span>
-            <span className="badge bg-success-subtle text-success border">Batch Average: {avgMarks} / 30</span>
-            <span className="badge bg-primary-subtle text-primary border">Pass Rate: {students.length > 0 ? Math.round((passCount / students.length) * 100) : 0}%</span>
+        {/* STATS & SAVE BAR */}
+        <div className="fmrk-toolbar">
+          <div className="fmrk-pills">
+            <span className="fmrk-pill fmrk-pill--blue">
+              <Users size={14} aria-hidden="true" /> Enrolled: {students.length}
+            </span>
+            <span className="fmrk-pill fmrk-pill--neutral">
+              Graded: {gradedStudents.length} / {students.length}
+            </span>
+            <span className="fmrk-pill fmrk-pill--green">
+              Average: {avgMarks} / {maxMarks}
+            </span>
+            <span className="fmrk-pill fmrk-pill--blue">
+              Pass Rate: {passRate}%
+            </span>
           </div>
 
-          <div className="d-flex gap-2 align-items-center">
-            <div className="d-flex align-items-center bg-light px-3 py-1 rounded-pill border" style={{ maxWidth: 260 }}>
-              <Search size={14} className="text-muted me-2" />
+          <div className="fmrk-toolbar-right">
+            <div className="fmrk-search">
+              <Search size={14} aria-hidden="true" />
               <input
                 type="text"
-                className="border-0 bg-transparent small w-100"
-                style={{ outline: "none" }}
                 placeholder="Search roll or name..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                aria-label="Search enrolled students"
               />
             </div>
 
             <button
               type="button"
-              className="save-btn border-0 m-0"
+              className="fmrk-btn fmrk-btn--primary"
               onClick={handleSaveMarks}
-              disabled={saving}
+              disabled={isSaveDisabled}
             >
-              <Save size={18} />
-              {saving ? "Saving..." : "Save Marks Statement"}
+              <Save size={16} aria-hidden="true" />
+              <span>{saving ? "Saving..." : "Save Marks Statement"}</span>
             </button>
           </div>
         </div>
 
-        {/* MARKS TABLE */}
+        {/* MARKS TABLE / STATES */}
         {loading ? (
-          <div className="text-center py-5">
-            <div className="spinner-border text-primary" role="status"></div>
-            <p className="mt-2 text-muted fw-semibold">Loading mark roster...</p>
+          <div className="fmrk-state fmrk-state--compact" role="status">
+            <div className="fmrk-spinner" aria-hidden="true" />
+            <p>Loading course marks roster...</p>
+          </div>
+        ) : rosterError ? (
+          <div className="fmrk-state fmrk-state--compact fmrk-state--error" role="alert">
+            <AlertCircle size={26} className="fmrk-state-icon--error" />
+            <p>{rosterError}</p>
+            <button type="button" className="fmrk-btn fmrk-btn--secondary" onClick={fetchMarks}>
+              <RefreshCw size={15} />
+              Retry
+            </button>
           </div>
         ) : filteredStudents.length === 0 ? (
-          <div className="text-center py-5 text-muted">
-            <Award size={40} className="mb-2 opacity-50" />
-            <p className="fw-semibold mb-0">No student records found.</p>
+          <div className="fmrk-state fmrk-state--compact">
+            <Award size={30} className="fmrk-state-icon--muted" />
+            <p>
+              {courseOptions.length === 0
+                ? "No courses are assigned to your account."
+                : "No enrolled student records found for this course."}
+            </p>
           </div>
         ) : (
-          <div className="table-wrapper">
-            <table>
+          <div className="fmrk-table-wrap">
+            <table className="fmrk-table">
               <thead>
                 <tr>
                   <th>Enrollment No</th>
                   <th>Student Name</th>
-                  <th>Obtained Marks (Max 30)</th>
-                  <th>GTU Grade</th>
-                  <th>Grade Point</th>
+                  <th>Obtained Marks (Max {maxMarks})</th>
+                  <th>Internal Grade (Unofficial)</th>
+                  <th>Internal Points</th>
                   <th>Remarks</th>
                 </tr>
               </thead>
@@ -319,26 +695,45 @@ function FacultyMarks() {
               <tbody>
                 {filteredStudents.map((student) => (
                   <tr key={student.roll}>
-                    <td><code>{student.roll}</code></td>
-                    <td><strong>{student.name}</strong></td>
+                    <td>
+                      <code>{student.roll}</code>
+                    </td>
+                    <td>
+                      <strong>{student.name}</strong>
+                    </td>
                     <td>
                       <input
                         type="number"
-                        min="0"
-                        max="30"
-                        className="marks-input"
-                        value={student.marks}
+                        min={0}
+                        max={maxMarks}
+                        step="1"
+                        placeholder="—"
+                        className="fmrk-score-input"
+                        value={
+                          student.marks === null || student.marks === undefined
+                            ? ""
+                            : student.marks
+                        }
                         onChange={(e) => handleMarksChange(student.roll, e.target.value)}
+                        aria-label={`Marks for ${student.name}`}
                       />
                     </td>
                     <td>
-                      <span className="grade-badge">{student.grade}</span>
+                      {student.grade ? (
+                        <span className="fmrk-grade-badge">{student.grade}</span>
+                      ) : (
+                        <span className="fmrk-muted">-</span>
+                      )}
                     </td>
-                    <td><strong>{student.gp} / 10</strong></td>
                     <td>
-                      <span className="text-muted small">
-                        {student.remarks || (student.marks >= 24 ? "Excellent" : student.marks >= 18 ? "Good" : "Needs Revision")}
-                      </span>
+                      <strong>
+                        {student.gp !== null && student.gp !== undefined
+                          ? `${student.gp} / 10`
+                          : "-"}
+                      </strong>
+                    </td>
+                    <td>
+                      <span className="fmrk-muted">{student.remarks || "-"}</span>
                     </td>
                   </tr>
                 ))}
@@ -347,72 +742,6 @@ function FacultyMarks() {
           </div>
         )}
       </div>
-
-      {/* ADD STUDENT SCORE MODAL */}
-      {showAddStudentModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 500 }}>
-            <div className="profile-modal-header">
-              <h2>Add Student Evaluation Score</h2>
-              <button className="close-btn" onClick={() => setShowAddStudentModal(false)}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddCustomStudent} className="p-4">
-              <div className="mb-3">
-                <label className="form-label fw-bold small">Student Enrollment Number</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="e.g. 240090116045"
-                  value={newRoll}
-                  onChange={(e) => setNewRoll(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label fw-bold small">Student Full Name</label>
-                <input
-                  type="text"
-                  className="form-control"
-                  placeholder="e.g. Harshil Shah"
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="mb-4">
-                <label className="form-label fw-bold small">Obtained Marks (out of 30)</label>
-                <input
-                  type="number"
-                  min="0"
-                  max="30"
-                  className="form-control"
-                  value={newScore}
-                  onChange={(e) => setNewScore(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="d-flex justify-content-end gap-2">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowAddStudentModal(false)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary fw-bold px-4">
-                  Add Score to Marksheet
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

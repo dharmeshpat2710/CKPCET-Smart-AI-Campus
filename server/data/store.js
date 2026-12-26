@@ -272,42 +272,57 @@ class CampusDataStore {
 
   getFacultyProfile(user = null) {
     if (!user) return this.facultyProfile;
-    if (
-      user.facultyId === "CKP2022" ||
-      user.faculty_id === "CKP2022" ||
-      user.id === "usr_faculty_1" ||
-      user.email?.toLowerCase().includes("suhani") ||
-      user.secondaryEmail === "dharmeshpat2710@gmail.com" ||
-      user.secondary_email === "dharmeshpat2710@gmail.com" ||
-      user.email?.toLowerCase() === "dharmeshpat2710@gmail.com" ||
-      user.name === "Prof. Harsh Jadav" ||
-      user.name === "Harsh Jadav" ||
-      user.name === "Dr. Suhani Chauhan"
-    ) {
-      return {
-        ...this.facultyProfile,
-        name: "Prof. Suhani Chauhan",
-        facultyId: "CKP2022",
-        department: "Information Technology",
-      };
-    }
+    const targetFacId = String(user.facultyId || user.faculty_id || "").trim().toLowerCase();
+    const targetEmail = String(user.email || "").trim().toLowerCase();
     const matched = this.faculty.find(
       (f) =>
-        (user.facultyId && f.faculty_id === user.facultyId) ||
-        (user.faculty_id && f.faculty_id === user.faculty_id) ||
-        (user.email && f.email?.toLowerCase() === user.email.toLowerCase())
+        (targetFacId && String(f.faculty_id || "").toLowerCase() === targetFacId) ||
+        (targetEmail &&
+          (String(f.college_email || "").toLowerCase() === targetEmail ||
+            String(f.email || "").toLowerCase() === targetEmail))
     );
     if (matched) {
       return {
-        ...this.facultyProfile,
-        ...matched,
         facultyId: matched.faculty_id,
-        gtuCode: matched.gtu_recognition,
-        qualification: matched.qualifications,
-        office: matched.office_location,
+        name: matched.name,
+        designation: matched.designation || "",
+        department: matched.department_name || "",
+        gtuCode: matched.gtu_recognition || "",
+        gtuRecognition: matched.gtu_recognition || "",
+        email: matched.college_email || matched.email || "",
+        collegeEmail: matched.college_email || "",
+        mobile: matched.mobile || "",
+        qualification: matched.qualifications || "",
+        qualifications: matched.qualifications || "",
+        specialization: matched.specialization || "",
+        experienceYears: Number(matched.experience_years) || 0,
+        experience: matched.experience_years ? `${matched.experience_years} Years` : "",
+        office: matched.office_location || "",
+        officeLocation: matched.office_location || "",
+        publicationsCount: Number(matched.publications_count) || 0,
+        patentsCount: Number(matched.patents_count) || 0,
       };
     }
-    return this.facultyProfile;
+    return {
+      facultyId: user.facultyId || user.faculty_id || "",
+      name: user.name || "",
+      designation: user.designation || "",
+      department: user.department || "",
+      gtuCode: "",
+      gtuRecognition: "",
+      email: user.email || "",
+      collegeEmail: user.email || "",
+      mobile: user.mobile || "",
+      qualification: "",
+      qualifications: "",
+      specialization: user.specialization || "",
+      experienceYears: 0,
+      experience: "",
+      office: user.office || "",
+      officeLocation: user.office || "",
+      publicationsCount: 0,
+      patentsCount: 0,
+    };
   }
 
   updateFacultyProfile(updates) {

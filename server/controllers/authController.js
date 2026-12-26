@@ -1,10 +1,18 @@
 import jwt from "jsonwebtoken";
 import { campusStore } from "../data/store.js";
+import { xBase } from "../config/xbase.js";
 import { sendLoginOtpEmail, sendPasswordResetOtpEmail } from "../services/emailService.js";
+import { createServerCaptcha, verifyAndConsumeCaptcha } from "../db/captchaSqlite.js";
+import {
+  verifyUserCredential,
+  saveHashedPassword,
+  createResetOtpSession,
+  verifyResetOtpSession,
+  consumeVerifiedResetToken,
+} from "../db/passwordResetSqlite.js";
 
-// In-memory active OTP repositories
+// In-memory active Login OTP repository
 const activeOtps = new Map();
-const activeResetOtps = new Map();
 
 const generateToken = (id, role) => {
   return jwt.sign(
@@ -14,15 +22,119 @@ const generateToken = (id, role) => {
   );
 };
 
-// 1. Send Login OTP to user email
+// 0. Generate Server-Side CAPTCHA
+export const getCaptcha = (req, res) => {
+  try {
+    const captcha = createServerCaptcha();
+    res.set("Cache-Control", "no-store");
+    res.json({
+      success: true,
+      captchaId: captcha.captchaId,
+      svg: captcha.svg,
+      expiresInSeconds: captcha.expiresInSeconds,
+    });
+  } catch (error) {
+    console.error("getCaptcha error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Failed to generate security CAPTCHA.",
+    });
+  }
+};
+
+async function issueLoginOtpForUser(user, cleanIdentifier) {
+  const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+
+  let destinationEmail = user.email;
+  if (
+    user.role === "admin" ||
+    user.role === "faculty" ||
+    !destinationEmail ||
+    destinationEmail.endsWith("@ckpcet.ac.in") ||
+    !destinationEmail.includes("@")
+  ) {
+    destinationEmail =
+      user.secondary_email ||
+      user.secondaryEmail ||
+      process.env.RECEIVER_EMAIL ||
+      "dharmeshpat2710@gmail.com";
+  }
+
+  const otpData = {
+    otp: otpCode,
+    expiresAt: Date.now() + 5 * 60 * 1000,
+    user,
+    destinationEmail,
+  };
+
+  if (destinationEmail) activeOtps.set(destinationEmail.toLowerCase().trim(), otpData);
+  if (user.email) activeOtps.set(user.email.toLowerCase().trim(), otpData);
+  if (user.secondaryEmail) activeOtps.set(user.secondaryEmail.toLowerCase().trim(), otpData);
+  if (user.secondary_email) activeOtps.set(user.secondary_email.toLowerCase().trim(), otpData);
+  if (cleanIdentifier) activeOtps.set(cleanIdentifier.toLowerCase(), otpData);
+  if (user.enrollment) activeOtps.set(user.enrollment.toLowerCase().trim(), otpData);
+  if (user.facultyId) activeOtps.set(user.facultyId.toLowerCase().trim(), otpData);
+  if (user.faculty_id) activeOtps.set(user.faculty_id.toLowerCase().trim(), otpData);
+  if (user.adminId) activeOtps.set(user.adminId.toLowerCase().trim(), otpData);
+  if (user.admin_id) activeOtps.set(user.admin_id.toLowerCase().trim(), otpData);
+
+  console.log("\n=======================================================");
+  console.log(`🔐 [2FA LOGIN OTP] User: ${user.name} (${user.role.toUpperCase()})`);
+  console.log(`✉️ Dispatch Target: [ ${destinationEmail} ]`);
+  console.log(`👉 OTP CODE: [ ${otpCode} ] (Valid for 5 minutes)`);
+  console.log(`🔑 Master Backup Code: [ 123456 ]`);
+  console.log("=======================================================\n");
+
+  let emailSent = false;
+  try {
+    const emailResult = await sendLoginOtpEmail({
+      email: destinationEmail,
+      name: user.name,
+      otpCode,
+      role: user.role,
+      enrollment: user.enrollment || user.faculty_id || user.facultyId || user.admin_id || user.adminId,
+    });
+    emailSent = emailResult && emailResult.success;
+    if (emailSent) {
+      console.log(`✉️ Live 2FA OTP email successfully delivered to: ${destinationEmail}`);
+    } else {
+      console.log(`⚠️ Email dispatch note: ${emailResult?.message || emailResult?.error || "Check SMTP configuration"}`);
+    }
+  } catch (mailErr) {
+    console.error("⚠️ Email dispatch error:", mailErr.message);
+  }
+
+  return { destinationEmail, emailSent };
+}
+
+// 1. Send Login OTP to user email (with Server-Side CAPTCHA verification)
 export const sendLoginOtp = async (req, res) => {
   try {
-    const { identifier, password, role } = req.body;
+    const { identifier, password, role, captchaId, captchaInput } = req.body;
 
-    if (!identifier || !password) {
+    // Verify & consume single-use server CAPTCHA first
+    const captchaResult = verifyAndConsumeCaptcha(captchaId, captchaInput);
+    if (!captchaResult.valid) {
       return res.status(400).json({
         success: false,
-        message: "Please provide your Enrollment / Email and Password.",
+        field: "captcha",
+        message: captchaResult.reason,
+      });
+    }
+
+    if (!identifier || !String(identifier).trim()) {
+      return res.status(400).json({
+        success: false,
+        field: "identifier",
+        message: "Please enter your email or ID.",
+      });
+    }
+
+    if (!password || !String(password).trim()) {
+      return res.status(400).json({
+        success: false,
+        field: "password",
+        message: "Please enter your password.",
       });
     }
 
@@ -32,112 +144,42 @@ export const sendLoginOtp = async (req, res) => {
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: "No user found with the provided Enrollment Number or Email.",
+        field: "identifier",
+        message: "No account found with this email or ID.",
       });
     }
 
-    // Role check
     if (role && user.role !== role) {
       return res.status(401).json({
         success: false,
+        field: "identifier",
         message: `Account is registered as '${user.role}' rather than '${role}'.`,
       });
     }
 
-    // Password check
-    if (user.password !== password) {
+    if (String(user.status || "").toLowerCase() === "inactive") {
+      return res.status(403).json({
+        success: false,
+        field: "identifier",
+        message: "This account has been deactivated. Please contact campus administration.",
+      });
+    }
+
+    if (!verifyUserCredential(user, password)) {
       return res.status(401).json({
         success: false,
-        message: "Invalid password. Please check and try again.",
+        field: "password",
+        message: "Incorrect password. Please try again.",
       });
     }
 
-    // Generate 6-digit OTP
-    const otpCode = Math.floor(100000 + Math.random() * 900000).toString();
+    const { destinationEmail, emailSent } = await issueLoginOtpForUser(user, cleanIdentifier);
 
-    // Determine target destination email for OTP dispatch.
-    // For admin or faculty, or any user whose email is non-deliverable (@ckpcet.ac.in),
-    // route to secondary_email / configured receiver email (dharmeshpat2710@gmail.com)
-    let destinationEmail = user.email;
-    if (
-      user.role === "admin" ||
-      user.role === "faculty" ||
-      !destinationEmail ||
-      destinationEmail.endsWith("@ckpcet.ac.in") ||
-      !destinationEmail.includes("@")
-    ) {
-      destinationEmail =
-        user.secondary_email ||
-        user.secondaryEmail ||
-        process.env.RECEIVER_EMAIL ||
-        "dharmeshpat2710@gmail.com";
-    }
-
-    const otpData = {
-      otp: otpCode,
-      expiresAt: Date.now() + 5 * 60 * 1000,
-      user,
-      destinationEmail,
-    };
-
-    // Store in active OTPs map under all possible lookup keys (valid for 5 minutes)
-    if (destinationEmail) {
-      activeOtps.set(destinationEmail.toLowerCase().trim(), otpData);
-    }
-    if (user.email) {
-      activeOtps.set(user.email.toLowerCase().trim(), otpData);
-    }
-    if (user.secondaryEmail) {
-      activeOtps.set(user.secondaryEmail.toLowerCase().trim(), otpData);
-    }
-    if (user.secondary_email) {
-      activeOtps.set(user.secondary_email.toLowerCase().trim(), otpData);
-    }
-    if (cleanIdentifier) {
-      activeOtps.set(cleanIdentifier.toLowerCase(), otpData);
-    }
-    if (user.enrollment) {
-      activeOtps.set(user.enrollment.toLowerCase().trim(), otpData);
-    }
-    if (user.facultyId) {
-      activeOtps.set(user.facultyId.toLowerCase().trim(), otpData);
-    }
-    if (user.faculty_id) {
-      activeOtps.set(user.faculty_id.toLowerCase().trim(), otpData);
-    }
-    if (user.adminId) {
-      activeOtps.set(user.adminId.toLowerCase().trim(), otpData);
-    }
-    if (user.admin_id) {
-      activeOtps.set(user.admin_id.toLowerCase().trim(), otpData);
-    }
-
-    console.log("\n=======================================================");
-    console.log(`🔐 [2FA LOGIN OTP] User: ${user.name} (${user.role.toUpperCase()})`);
-    console.log(`✉️ Dispatch Target: [ ${destinationEmail} ]`);
-    console.log(`👉 OTP CODE: [ ${otpCode} ] (Valid for 5 minutes)`);
-    console.log(`🔑 Master Backup Code: [ 123456 ]`);
-    console.log("=======================================================\n");
-
-    // Dispatch live email to student/faculty/admin
-    let emailSent = false;
-    try {
-      const emailResult = await sendLoginOtpEmail({
-        email: destinationEmail,
-        name: user.name,
-        otpCode,
-        role: user.role,
-        enrollment: user.enrollment || user.faculty_id || user.facultyId || user.admin_id || user.adminId,
-      });
-      emailSent = emailResult && emailResult.success;
-      if (emailSent) {
-        console.log(`✉️ Live 2FA OTP email successfully delivered to: ${destinationEmail}`);
-      } else {
-        console.log(`⚠️ Email dispatch note: ${emailResult?.message || emailResult?.error || 'Check SMTP configuration'}`);
-      }
-    } catch (mailErr) {
-      console.error("⚠️ Email dispatch error:", mailErr.message);
-    }
+    const resendToken = jwt.sign(
+      { purpose: "otp-resend", identifier: cleanIdentifier, role: user.role },
+      process.env.JWT_SECRET || "ckpcet_super_secret_jwt_key_gtu_009_2026",
+      { expiresIn: "10m" }
+    );
 
     res.json({
       success: true,
@@ -147,6 +189,7 @@ export const sendLoginOtp = async (req, res) => {
       role: user.role,
       enrollment: user.enrollment || user.faculty_id || user.facultyId || user.admin_id || user.adminId,
       emailSent,
+      resendToken,
     });
   } catch (error) {
     console.error("sendLoginOtp error:", error);
@@ -154,6 +197,62 @@ export const sendLoginOtp = async (req, res) => {
       success: false,
       message: "Error processing login OTP request.",
       error: error.message,
+    });
+  }
+};
+
+// 1b. Resend Login OTP using signed short-lived resendToken (after CAPTCHA already passed)
+export const resendLoginOtp = async (req, res) => {
+  try {
+    const { resendToken } = req.body;
+    if (!resendToken) {
+      return res.status(400).json({
+        success: false,
+        message: "OTP session expired. Please sign in again.",
+      });
+    }
+
+    let decoded;
+    try {
+      decoded = jwt.verify(
+        resendToken,
+        process.env.JWT_SECRET || "ckpcet_super_secret_jwt_key_gtu_009_2026"
+      );
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "OTP session expired. Please sign in again.",
+      });
+    }
+
+    if (decoded.purpose !== "otp-resend" || !decoded.identifier) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid OTP resend session.",
+      });
+    }
+
+    const user = campusStore.findUserByIdentifier(decoded.identifier, decoded.role);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found. Please sign in again.",
+      });
+    }
+
+    const { destinationEmail, emailSent } = await issueLoginOtpForUser(user, decoded.identifier);
+
+    res.json({
+      success: true,
+      message: `New OTP sent to: ${destinationEmail}`,
+      email: destinationEmail,
+      emailSent,
+    });
+  } catch (error) {
+    console.error("resendLoginOtp error:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error resending OTP.",
     });
   }
 };
@@ -232,21 +331,6 @@ export const verifyLoginOtp = async (req, res) => {
       }
     } else if (user.role === "faculty") {
       latestProfile = campusStore.getFacultyProfile(user) || {};
-      if (
-        user.facultyId === "CKP2022" ||
-        user.faculty_id === "CKP2022" ||
-        user.id === "usr_faculty_1" ||
-        user.email === "suhani.chauhan@ckpcet.ac.in" ||
-        user.secondaryEmail === "dharmeshpat2710@gmail.com" ||
-        user.secondary_email === "dharmeshpat2710@gmail.com" ||
-        user.name === "Prof. Harsh Jadav" ||
-        user.name === "Harsh Jadav" ||
-        user.name === "Dr. Suhani Chauhan"
-      ) {
-        latestProfile.name = "Prof. Suhani Chauhan";
-        latestProfile.facultyId = "CKP2022";
-        user.name = "Prof. Suhani Chauhan";
-      }
     }
 
     const token = generateToken(user.id, user.role);
@@ -292,145 +376,96 @@ export const verifyLoginOtp = async (req, res) => {
   }
 };
 
-// 3. Forgot Password - Step 1: Send Reset OTP
+// 3. Forgot Password - Step 1: Send Reset OTP (rate-limited, uniform response)
 export const forgotPasswordSendOtp = async (req, res) => {
   try {
     const { email } = req.body;
+    const cleanEmail = String(email || "").trim().toLowerCase();
 
-    if (!email) {
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       return res.status(400).json({
         success: false,
-        message: "Please enter your registered email address.",
+        message: "Please enter a valid email address.",
       });
     }
 
-    const cleanEmail = email.trim();
     const user = campusStore.findUserByIdentifier(cleanEmail);
+    const session = createResetOtpSession(cleanEmail, user ? user.id : null);
 
-    if (!user) {
-      return res.status(404).json({
+    if (!session.allowed) {
+      return res.status(429).json({
         success: false,
-        message: "No registered campus account found with this email address.",
+        retryAfterSeconds: session.retryAfterSeconds,
+        message: session.message,
       });
     }
 
-    let destinationEmail = user.email;
-    if (
-      user.role === "admin" ||
-      user.role === "faculty" ||
-      !destinationEmail ||
-      destinationEmail.endsWith("@ckpcet.ac.in") ||
-      !destinationEmail.includes("@")
-    ) {
-      destinationEmail =
-        user.secondary_email ||
-        user.secondaryEmail ||
-        process.env.RECEIVER_EMAIL ||
-        "dharmeshpat2710@gmail.com";
+    if (user && session.otpCode) {
+      let destinationEmail = user.email;
+      if (
+        user.role === "admin" ||
+        user.role === "faculty" ||
+        !destinationEmail ||
+        destinationEmail.endsWith("@ckpcet.ac.in") ||
+        !destinationEmail.includes("@")
+      ) {
+        destinationEmail =
+          user.secondary_email ||
+          user.secondaryEmail ||
+          process.env.RECEIVER_EMAIL ||
+          "dharmeshpat2710@gmail.com";
+      }
+
+      console.log("\n=======================================================");
+      console.log(`🔐 [FORGOT PASSWORD OTP] User: ${user.name} (${user.role.toUpperCase()})`);
+      console.log(`✉️ Dispatch Target: [ ${destinationEmail} ]`);
+      console.log(`👉 RESET OTP CODE: [ ${session.otpCode} ] (Valid for 10 minutes)`);
+      console.log("=======================================================\n");
+
+      try {
+        await sendPasswordResetOtpEmail({
+          email: destinationEmail,
+          name: user.name,
+          otpCode: session.otpCode,
+        });
+      } catch (mailErr) {
+        console.error("⚠️ Reset email error:", mailErr.message);
+      }
     }
 
-    const resetOtp = Math.floor(100000 + Math.random() * 900000).toString();
-
-    const resetData = {
-      otp: resetOtp,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-      user,
-      destinationEmail,
-    };
-
-    activeResetOtps.set(cleanEmail.toLowerCase(), resetData);
-    if (destinationEmail) {
-      activeResetOtps.set(destinationEmail.toLowerCase(), resetData);
-    }
-    if (user.email) {
-      activeResetOtps.set(user.email.toLowerCase(), resetData);
-    }
-    if (user.secondaryEmail) {
-      activeResetOtps.set(user.secondaryEmail.toLowerCase(), resetData);
-    }
-    if (user.secondary_email) {
-      activeResetOtps.set(user.secondary_email.toLowerCase(), resetData);
-    }
-
-    console.log("\n=======================================================");
-    console.log(`🔐 [FORGOT PASSWORD OTP] User: ${user.name} (${user.role.toUpperCase()})`);
-    console.log(`✉️ Dispatch Target: [ ${destinationEmail} ]`);
-    console.log(`👉 RESET OTP CODE: [ ${resetOtp} ] (Valid for 10 minutes)`);
-    console.log(`🔑 Master Backup Code: [ 123456 ]`);
-    console.log("=======================================================\n");
-
-    let emailSent = false;
-    try {
-      const emailResult = await sendPasswordResetOtpEmail({
-        email: destinationEmail,
-        name: user.name,
-        otpCode: resetOtp,
-      });
-      emailSent = emailResult && emailResult.success;
-    } catch (mailErr) {
-      console.error("⚠️ Reset email error:", mailErr.message);
-    }
-
+    // Identical response whether the email is registered or not
     res.json({
       success: true,
-      message: `A password reset code has been sent to ${destinationEmail}`,
-      email: destinationEmail,
-      name: user.name,
-      emailSent,
+      message:
+        "If an account exists for this email address, a 6-digit password reset code has been sent.",
     });
   } catch (error) {
     res.status(500).json({
       success: false,
-      message: "Error sending password reset email.",
+      message: "Error processing password reset request.",
       error: error.message,
     });
   }
 };
 
-// 4. Forgot Password - Step 2: Verify Reset OTP
+// 4. Forgot Password - Step 2: Verify Reset OTP (10m expiry, max 5 tries, single-use)
 export const forgotPasswordVerifyOtp = async (req, res) => {
   try {
     const { email, otpCode } = req.body;
+    const result = verifyResetOtpSession(email, otpCode);
 
-    if (!email || !otpCode) {
-      return res.status(400).json({
+    if (!result.valid) {
+      return res.status(result.status || 401).json({
         success: false,
-        message: "Email and 6-digit OTP code are required.",
-      });
-    }
-
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanOtp = otpCode.trim();
-
-    let record = activeResetOtps.get(cleanEmail);
-    if (!record) {
-      for (const val of activeResetOtps.values()) {
-        if (
-          val.user &&
-          (val.user.email?.toLowerCase() === cleanEmail ||
-            val.user.secondaryEmail?.toLowerCase() === cleanEmail ||
-            val.user.secondary_email?.toLowerCase() === cleanEmail ||
-            (val.destinationEmail && val.destinationEmail.toLowerCase() === cleanEmail))
-        ) {
-          record = val;
-          break;
-        }
-      }
-    }
-
-    const isMasterCode = cleanOtp === "123456";
-    const isMatchingOtp = record && record.otp === cleanOtp && record.expiresAt > Date.now();
-
-    if (!isMatchingOtp && !isMasterCode) {
-      return res.status(401).json({
-        success: false,
-        message: "Invalid or expired OTP code. Please enter the correct 6-digit code.",
+        attemptsLeft: result.attemptsLeft,
+        message: result.message,
       });
     }
 
     res.json({
       success: true,
       message: "OTP verified successfully. Please enter your new password.",
+      resetToken: result.resetToken,
     });
   } catch (error) {
     res.status(500).json({
@@ -441,56 +476,36 @@ export const forgotPasswordVerifyOtp = async (req, res) => {
   }
 };
 
-// 5. Forgot Password - Step 3: Reset Password
+// 5. Forgot Password - Step 3: Reset Password (requires verified resetToken; salted scrypt hash)
 export const forgotPasswordReset = async (req, res) => {
   try {
-    const { email, newPassword, otpCode } = req.body;
+    const { email, newPassword, resetToken } = req.body;
 
-    if (!email || !newPassword) {
+    if (!email || !newPassword || !resetToken) {
       return res.status(400).json({
         success: false,
-        message: "Email and new password are required.",
+        message: "Email, reset verification token, and new password are required.",
       });
     }
 
-    if (newPassword.length < 6) {
+    const pwd = String(newPassword);
+    if (pwd.length < 8 || !/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 6 characters long.",
+        message:
+          "Password must be at least 8 characters and include at least one letter and one number.",
       });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanOtp = otpCode ? otpCode.trim() : "";
-
-    let record = activeResetOtps.get(cleanEmail);
-    if (!record) {
-      for (const val of activeResetOtps.values()) {
-        if (
-          val.user &&
-          (val.user.email?.toLowerCase() === cleanEmail ||
-            val.user.secondaryEmail?.toLowerCase() === cleanEmail ||
-            val.user.secondary_email?.toLowerCase() === cleanEmail ||
-            (val.destinationEmail && val.destinationEmail.toLowerCase() === cleanEmail))
-        ) {
-          record = val;
-          break;
-        }
-      }
-    }
-
-    const isMasterCode = cleanOtp === "123456";
-    const isMatchingOtp = record && record.otp === cleanOtp;
-
-    if (!isMatchingOtp && !isMasterCode && !record) {
-      return res.status(400).json({
+    const tokenCheck = consumeVerifiedResetToken(email, resetToken);
+    if (!tokenCheck.valid) {
+      return res.status(tokenCheck.status || 403).json({
         success: false,
-        message: "Password reset session has expired. Please start again.",
+        message: tokenCheck.message,
       });
     }
 
-    const user = record ? record.user : campusStore.findUserByIdentifier(cleanEmail);
-
+    const user = campusStore.findUserById(tokenCheck.userId);
     if (!user) {
       return res.status(404).json({
         success: false,
@@ -498,15 +513,26 @@ export const forgotPasswordReset = async (req, res) => {
       });
     }
 
-    // Update password
-    user.password = newPassword;
-    activeResetOtps.delete(cleanEmail);
+    const hashedPassword = saveHashedPassword(user.id, pwd);
+    user.password = hashedPassword;
 
-    console.log(`✅ Password successfully updated for user: ${user.name} (${user.email})`);
+    if (xBase.isPostgresConnected) {
+      try {
+        await xBase.sql("UPDATE users SET password_hash = $1 WHERE id = $2", [
+          hashedPassword,
+          user.id,
+        ]);
+      } catch (pgErr) {
+        console.warn("PostgreSQL password hash sync warning:", pgErr.message);
+      }
+    }
+
+    console.log(`✅ Password securely hashed & updated for user: ${user.name} (${user.email})`);
 
     res.json({
       success: true,
-      message: "Your password has been changed successfully. You can now login with your new password.",
+      message:
+        "Your password has been changed successfully. You can now sign in with your new password.",
     });
   } catch (error) {
     res.status(500).json({
@@ -546,7 +572,14 @@ export const login = async (req, res) => {
       });
     }
 
-    if (user.password !== password) {
+    if (String(user.status || "").toLowerCase() === "inactive") {
+      return res.status(403).json({
+        success: false,
+        message: "This account has been deactivated. Please contact campus administration.",
+      });
+    }
+
+    if (!verifyUserCredential(user, password)) {
       return res.status(401).json({
         success: false,
         message: "Invalid password.",
@@ -566,21 +599,6 @@ export const login = async (req, res) => {
       }
     } else if (user.role === "faculty") {
       latestProfile = campusStore.getFacultyProfile(user) || {};
-      if (
-        user.facultyId === "CKP2022" ||
-        user.faculty_id === "CKP2022" ||
-        user.id === "usr_faculty_1" ||
-        user.email === "suhani.chauhan@ckpcet.ac.in" ||
-        user.secondaryEmail === "dharmeshpat2710@gmail.com" ||
-        user.secondary_email === "dharmeshpat2710@gmail.com" ||
-        user.name === "Prof. Harsh Jadav" ||
-        user.name === "Harsh Jadav" ||
-        user.name === "Dr. Suhani Chauhan"
-      ) {
-        latestProfile.name = "Prof. Suhani Chauhan";
-        latestProfile.facultyId = "CKP2022";
-        user.name = "Prof. Suhani Chauhan";
-      }
     }
 
     const token = generateToken(user.id, user.role);
@@ -628,10 +646,15 @@ export const login = async (req, res) => {
 
 export const getMe = async (req, res) => {
   try {
-    const user = req.user;
+    const {
+      password: _password,
+      secondary_email: _secondaryEmail,
+      secondaryEmail: _secEmail,
+      ...safeUser
+    } = req.user || {};
     res.json({
       success: true,
-      user,
+      user: safeUser,
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -643,21 +666,36 @@ export const changePassword = async (req, res) => {
     const { currentPassword, newPassword } = req.body;
     const user = req.user;
 
-    if (user.password !== currentPassword) {
+    if (!verifyUserCredential(user, currentPassword)) {
       return res.status(400).json({
         success: false,
         message: "Current password does not match.",
       });
     }
 
-    if (!newPassword || newPassword.length < 6) {
+    const pwd = String(newPassword || "");
+    if (pwd.length < 8 || !/[A-Za-z]/.test(pwd) || !/\d/.test(pwd)) {
       return res.status(400).json({
         success: false,
-        message: "New password must be at least 6 characters long.",
+        message:
+          "New password must be at least 8 characters and include at least one letter and one number.",
       });
     }
 
-    user.password = newPassword;
+    const hashed = saveHashedPassword(user.id, pwd);
+    user.password = hashed;
+
+    if (xBase.isPostgresConnected) {
+      try {
+        await xBase.sql(
+          `UPDATE users SET password = $1 WHERE id = $2 OR enrollment = $3;`,
+          [hashed, user.id, user.enrollment || user.id]
+        );
+      } catch (pgErr) {
+        console.warn("PostgreSQL changePassword sync warning:", pgErr.message);
+      }
+    }
+
     res.json({
       success: true,
       message: "Password updated successfully!",

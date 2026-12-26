@@ -39,3 +39,9 @@ adbms_report_full.txt
 # Runtime uploaded student files
 server/uploads/*
 !server/uploads/.gitkeep
+server/private_materials/
+
+# Runtime SQLite database files (auto-initialized on server start)
+server/db/*.sqlite
+server/db/*.sqlite-shm
+server/db/*.sqlite-wal

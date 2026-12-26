@@ -65,6 +65,7 @@ import AdminSettings from "./pages/admin/AdminSettings";
 
 import NoticeDetails from "./pages/Notice/NoticeDetails";
 import NewsDetails from "./pages/News/NewsDetails";
+import UpdatesListPage from "./pages/News/UpdatesListPage";
 import Gallery from "./pages/Gallery/Gallery";
 
 function App() {
@@ -80,6 +81,8 @@ function App() {
         <Route path="/placements" element={<Placements />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/gallery" element={<Gallery />} />
+        <Route path="/news" element={<UpdatesListPage type="news" />} />
+        <Route path="/notices" element={<UpdatesListPage type="notice" />} />
       </Route>
       <Route path="/news/:id" element={<NewsDetails />} />
       <Route path="/notice/:id" element={<NoticeDetails />} />

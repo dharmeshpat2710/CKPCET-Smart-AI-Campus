@@ -1,4 +1,5 @@
 ﻿import express from "express";
+import { verifyToken, isFaculty } from "../middleware/auth.js";
 import {
   chatWithAI,
   generateQuestionPaper,
@@ -7,11 +8,11 @@ import {
 
 const router = express.Router();
 
-// Universal AI Chat endpoint for Student, Faculty, and Admin
-router.post("/chat", chatWithAI);
+// Universal AI Chat endpoint (requires verified JWT auth token)
+router.post("/chat", verifyToken, chatWithAI);
 
-// Specialized Academic Generative AI endpoints
-router.post("/generate-question-paper", generateQuestionPaper);
-router.post("/generate-lesson-plan", generateLessonPlan);
+// Faculty Generative AI endpoints (require verified faculty JWT auth token)
+router.post("/generate-question-paper", verifyToken, isFaculty, generateQuestionPaper);
+router.post("/generate-lesson-plan", verifyToken, isFaculty, generateLessonPlan);
 
 export default router;

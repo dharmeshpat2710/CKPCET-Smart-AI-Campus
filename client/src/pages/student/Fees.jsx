@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import "./Fees.css";
+import { useState, useEffect, useCallback, useRef, useId } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   CreditCard,
   Wallet,
@@ -7,346 +7,521 @@ import {
   CheckCircle2,
   AlertTriangle,
   Download,
-  ShieldCheck,
+  Info,
+  AlertCircle,
+  RefreshCw,
   X,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadFeeReceipt } from "../../utils/downloadHelper";
+import "./Fees.css";
 
-const defaultFeeHistory = [
-  {
-    id: 5,
-    semester: "Semester 5",
-    amount: "₹46,200",
-    date: "Due on 10 Aug 2026",
-    status: "Pending",
-    txnId: "-",
-  },
-  {
-    id: 4,
-    semester: "Semester 4",
-    amount: "₹46,200",
-    date: "16 Jan 2026",
-    status: "Paid",
-    txnId: "TXN984321704",
-  },
-  {
-    id: 3,
-    semester: "Semester 3",
-    amount: "₹46,200",
-    date: "18 Aug 2025",
-    status: "Paid",
-    txnId: "TXN984321703",
-  },
-  {
-    id: 2,
-    semester: "Semester 2",
-    amount: "₹46,200",
-    date: "12 Jan 2025",
-    status: "Paid",
-    txnId: "TXN984321702",
-  },
-  {
-    id: 1,
-    semester: "Semester 1",
-    amount: "₹46,200",
-    date: "15 Aug 2024",
-    status: "Paid",
-    txnId: "TXN984321701",
-  },
-];
+const PAYMENT_MODES = ["Online UPI", "Debit / Credit Card", "Net Banking"];
 
 function Fees() {
-  let student = {
-    name: "Dharmesh Patel",
-    enrollment: "240090116038",
-    department: "Information Technology",
-    semester: "Semester 5",
-  };
-  try {
-    const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-    if (storedUser?.name) student = { ...student, ...storedUser };
-  } catch (e) {}
+  const navigate = useNavigate();
+  const payDialogRef = useRef(null);
+  const payTitleId = useId();
 
-  const [feeHistory, setFeeHistory] = useState(defaultFeeHistory);
-  const [feeStatus, setFeeStatus] = useState("Pending");
-  const [showPayModal, setShowPayModal] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("upi");
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [receiptData, setReceiptData] = useState(null);
+  const [feeData, setFeeData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const fetchStudentFees = async () => {
+  const [showPayModal, setShowPayModal] = useState(false);
+  const [paymentMode, setPaymentMode] = useState("Online UPI");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [payError, setPayError] = useState("");
+  const [paySuccess, setPaySuccess] = useState("");
+
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  const fetchStudentFees = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
     try {
-      const token = localStorage.getItem("authToken");
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      headers["x-user-enrollment"] = student.enrollment;
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
 
-      const res = await fetch(
-        `http://localhost:5000/api/student/fees?enrollment=${student.enrollment}`,
-        { headers }
-      );
-      const data = await res.json();
-      if (data.success) {
-        setFeeStatus(data.status || (data.isPaid ? "Paid" : "Pending"));
-        if (Array.isArray(data.feeHistory) && data.feeHistory.length > 0) {
-          setFeeHistory(data.feeHistory);
-        }
+    if (!token || !storedUser || storedUser.role !== "student") {
+      handleUnauthorized();
+      return;
+    }
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/student/fees`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
       }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected response from campus server.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load fee details.");
+      }
+
+      setFeeData(data);
     } catch (err) {
-      console.warn("Could not fetch remote fee data:", err);
+      setError(err.message || "Unable to connect to campus server.");
+      setFeeData(null);
     } finally {
       setLoading(false);
     }
-  };
+  }, [handleUnauthorized]);
 
   useEffect(() => {
     fetchStudentFees();
-  }, [student.enrollment]);
+  }, [fetchStudentFees]);
 
-  const pendingItem = feeHistory.find((f) => f.status === "Pending" || f.status === "Unpaid");
-  const isAllPaid = feeStatus === "Paid" && !pendingItem;
+  useEffect(() => {
+    const dialog = payDialogRef.current;
+    if (!dialog) return;
+    if (showPayModal && !dialog.open) {
+      dialog.showModal();
+    } else if (!showPayModal && dialog.open) {
+      dialog.close();
+    }
+  }, [showPayModal]);
+
+  const closePayModal = () => {
+    if (isProcessing) return;
+    setShowPayModal(false);
+    setPayError("");
+  };
 
   const handleProcessPayment = async (e) => {
     e.preventDefault();
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
     setIsProcessing(true);
+    setPayError("");
+    setPaySuccess("");
 
     try {
-      const token = localStorage.getItem("authToken");
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-      headers["x-user-enrollment"] = student.enrollment;
-
-      const res = await fetch("http://localhost:5000/api/student/fees/pay", {
+      const res = await fetch(`${API_BASE_URL}/student/fees/pay`, {
         method: "POST",
-        headers,
-        body: JSON.stringify({
-          enrollment: student.enrollment,
-          studentName: student.name,
-          amount: "₹46,200",
-          mode: paymentMethod === "upi" ? "Online UPI" : paymentMethod === "card" ? "Debit / Credit Card" : "Net Banking",
-          semester: "Semester 5",
-        }),
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ mode: paymentMode }),
       });
 
-      const data = await res.json();
-      if (data.success) {
-        const txn = data.transaction;
-        setFeeStatus("Paid");
-        setFeeHistory((prev) =>
-          prev.map((item) =>
-            item.semester.includes("5") || item.status === "Pending"
-              ? {
-                  ...item,
-                  status: "Paid",
-                  date: txn.date || new Date().toLocaleDateString("en-IN"),
-                  txnId: txn.txnId,
-                  receiptNo: txn.receiptNo,
-                }
-              : item
-          )
-        );
-        setReceiptData(txn);
+      if (res.status === 401 || res.status === 403) {
         setShowPayModal(false);
-        alert(`Payment of ₹46,200 received successfully! Transaction ID: ${txn.txnId}`);
-      } else {
-        alert(data.message || "Failed to process fee payment.");
+        handleUnauthorized();
+        return;
       }
-    } catch (err) {
-      console.warn("Offline payment fallback:", err);
-      const newTxn = "TXN" + Math.floor(100000000 + Math.random() * 900000000);
-      setFeeStatus("Paid");
-      setFeeHistory((prev) =>
-        prev.map((item) =>
-          item.semester.includes("5") || item.status === "Pending"
-            ? {
-                ...item,
-                status: "Paid",
-                date: new Date().toLocaleDateString("en-IN"),
-                txnId: newTxn,
-              }
-            : item
-        )
-      );
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected server response during demo payment.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.transaction) {
+        throw new Error(data?.message || "Demo payment failed.");
+      }
+
       setShowPayModal(false);
-      alert("Payment processed! Transaction ID: " + newTxn);
+      setPaySuccess(
+        data.message ||
+          `Demo Payment confirmed (${data.transaction.txnId}). Receipt: ${data.transaction.receiptNo}.`
+      );
+      await fetchStudentFees();
+    } catch (err) {
+      setPayError(err.message || "Payment request failed. Please try again.");
     } finally {
       setIsProcessing(false);
     }
   };
 
-  const handleDownloadReceipt = () => {
-    const sem5Txn = feeHistory.find((f) => f.semester.includes("5") && f.status === "Paid");
+  const handleDownloadRowReceipt = (row) => {
+    if (!row || row.status !== "Paid" || !row.canDownloadReceipt || !row.receiptNo) {
+      return;
+    }
     downloadFeeReceipt({
-      receiptNo: sem5Txn?.receiptNo || receiptData?.receiptNo || ("CKPCET/2026/FEE-" + Math.floor(100000 + Math.random() * 900000)),
-      studentName: student.name,
-      enrollment: student.enrollment,
-      department: student.department || "Information Technology",
-      semester: `${student.semester || "Semester 5"} (2026-27)`,
-      amount: "₹46,200",
-      paymentMode: "Online UPI / NetBanking",
-      transactionId: sem5Txn?.txnId || receiptData?.txnId || ("TXN" + Math.floor(100000000 + Math.random() * 900000000)),
-      date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" }),
+      receiptNo: row.receiptNo,
+      studentName: feeData?.studentName || "",
+      enrollment: feeData?.enrollment || "",
+      department: feeData?.department || "",
+      semester: row.semester,
+      amount: row.amount,
+      paymentMode: row.mode || "Recorded Payment",
+      transactionId: row.txnId,
+      date: row.date,
     });
   };
 
+  if (loading) {
+    return (
+      <div className="sp-page sfees-page">
+        <div className="sp-state" role="status" aria-live="polite">
+          <div className="sp-spinner" aria-hidden="true" />
+          <h2>Loading fee ledger</h2>
+          <p>Retrieving your semester fee summary and payment records...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !feeData) {
+    return (
+      <div className="sp-page sfees-page">
+        <div className="sp-state sp-state--error" role="alert">
+          <AlertCircle size={32} className="sp-state-icon--error" />
+          <h2>Could not load fee details</h2>
+          <p>{error || "Fee ledger is currently unavailable."}</p>
+          <button
+            type="button"
+            className="sp-btn sp-btn--primary"
+            onClick={fetchStudentFees}
+          >
+            <RefreshCw size={16} />
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const feeHistory = Array.isArray(feeData.feeHistory) ? feeData.feeHistory : [];
+  const totalFeesNum = feeHistory.reduce(
+    (sum, r) => sum + (Number(r.amountNumber) || 0),
+    0
+  );
+  const totalPaidNum = feeHistory
+    .filter((r) => r.status === "Paid")
+    .reduce((sum, r) => sum + (Number(r.amountNumber) || 0), 0);
+  const totalDueNum = feeHistory
+    .filter((r) => r.status !== "Paid")
+    .reduce((sum, r) => sum + (Number(r.amountNumber) || 0), 0);
+
+  const isPaidAll = Boolean(feeData.isPaid) && totalDueNum === 0;
+  const isOverdue = Boolean(feeData.isOverdue);
+  const latestPaidRow = feeHistory.find(
+    (r) => r.status === "Paid" && r.canDownloadReceipt && r.receiptNo
+  );
+
   return (
-    <div className="fees-page">
-      <div className="page-header">
-        <h1>Fee Management</h1>
-        <p>View your semester fee details, reconciled balance with Accounts Office, and payment history.</p>
-      </div>
-
-      <div className="fee-summary">
-        <div className="summary-card">
-          <Wallet size={34} />
-          <h3>Total Fees</h3>
-          <h2>₹3,69,600</h2>
+    <div className="sp-page sfees-page">
+      <header className="sp-header">
+        <div>
+          <p className="sp-kicker">ACCOUNTS &amp; TUITION</p>
+          <h1>Fee Management</h1>
+          <p className="sp-subtitle">
+            View your semester fee details, reconciled balance, and verified
+            payment history.
+          </p>
         </div>
+      </header>
 
-        <div className="summary-card">
-          <CheckCircle2 size={34} />
-          <h3>Paid</h3>
-          <h2>{isAllPaid ? "₹2,31,000" : "₹1,84,800"}</h2>
-        </div>
-
-        <div className={`summary-card ${isAllPaid ? "success-card" : "pending-card"}`}>
-          {isAllPaid ? <CheckCircle2 size={34} /> : <AlertTriangle size={34} />}
-          <h3>Status</h3>
-          <h2>{isAllPaid ? "Cleared (Paid)" : "₹46,200 Due"}</h2>
-        </div>
-      </div>
-
-      <div className="payment-card">
-        <div className="payment-left">
-          <CreditCard size={40} />
+      {paySuccess && (
+        <div className="sp-alert sp-alert--success" role="status">
+          <CheckCircle2 size={20} />
           <div>
-            <h2>{isAllPaid ? "All Semester Fees Cleared" : "Semester 5 Tuition & Examination Fee"}</h2>
-            <p>{isAllPaid ? "No outstanding balance for current academic term. GTU Exam clearance granted." : "Due Date: 10 August 2026 · Amount: ₹46,200"}</p>
-          </div>
-        </div>
-
-        {!isAllPaid ? (
-          <button className="pay-btn" onClick={() => setShowPayModal(true)}>
-            💳 Pay ₹46,200 Online
-          </button>
-        ) : (
-          <button className="btn btn-outline-success px-4 py-2" onClick={handleDownloadReceipt}>
-            <Download size={18} className="me-2 d-inline" /> Download Latest Receipt
-          </button>
-        )}
-      </div>
-
-      <div className="history-card">
-        <div className="history-header">
-          <h2>Payment History</h2>
-          <div className="receipt-btn-wrapper">
-            <button type="button" onClick={handleDownloadReceipt} className="download-btn border-0">
-              <Download size={16} className="me-1 d-inline" /> Download Fee Statement
-            </button>
-          </div>
-        </div>
-
-        <div className="table-wrapper">
-          <table>
-            <thead>
-              <tr>
-                <th>Semester</th>
-                <th>Amount</th>
-                <th>Payment Date / Due</th>
-                <th>Transaction ID</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {feeHistory.map((fee) => (
-                <tr key={fee.id || fee.txnId}>
-                  <td><strong>{fee.semester}</strong></td>
-                  <td>{fee.amount}</td>
-                  <td>
-                    <CalendarDays size={16} className="me-1 d-inline text-muted" />
-                    {fee.date}
-                  </td>
-                  <td><code>{fee.txnId}</code></td>
-                  <td>
-                    <span className={fee.status === "Paid" ? "status paid" : "status pending"}>
-                      {fee.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* ONLINE PAYMENT MODAL */}
-      {showPayModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 500 }}>
-            <div className="profile-modal-header">
-              <h2>CKPCET Secure Payment Gateway</h2>
-              <button className="close-btn" onClick={() => setShowPayModal(false)}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={handleProcessPayment} className="p-3">
-              <div className="alert alert-info py-2 mb-3 d-flex align-items-center">
-                <ShieldCheck size={20} className="me-2 flex-shrink-0" />
-                <span className="small">256-Bit SSL Encrypted GTU Fee Collection</span>
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label fw-bold">Student Name & Enrollment</label>
-                <input type="text" className="form-control" value={`${student.name} (${student.enrollment})`} readOnly />
-              </div>
-
-              <div className="mb-3">
-                <label className="form-label fw-bold">Total Payable Amount</label>
-                <input type="text" className="form-control fw-bold text-primary" value="₹46,200 (Semester 5)" readOnly />
-              </div>
-
-              <div className="mb-4">
-                <label className="form-label fw-bold">Select Payment Mode</label>
-                <div className="d-flex gap-2">
-                  <button
-                    type="button"
-                    className={`btn btn-sm flex-1 ${paymentMethod === "upi" ? "btn-primary" : "btn-outline-secondary"}`}
-                    onClick={() => setPaymentMethod("upi")}
-                  >
-                    UPI / QR
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm flex-1 ${paymentMethod === "card" ? "btn-primary" : "btn-outline-secondary"}`}
-                    onClick={() => setPaymentMethod("card")}
-                  >
-                    Debit / Credit Card
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm flex-1 ${paymentMethod === "netbanking" ? "btn-primary" : "btn-outline-secondary"}`}
-                    onClick={() => setPaymentMethod("netbanking")}
-                  >
-                    Net Banking
-                  </button>
-                </div>
-              </div>
-
-              <div className="d-flex justify-content-end gap-2">
-                <button type="button" className="btn btn-secondary" onClick={() => setShowPayModal(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-success fw-bold px-4" disabled={isProcessing}>
-                  {isProcessing ? "Processing ₹46,200..." : "Confirm & Pay ₹46,200"}
-                </button>
-              </div>
-            </form>
+            <strong>Demo Payment Recorded</strong>
+            <div>{paySuccess}</div>
           </div>
         </div>
       )}
+
+      <section className="sfees-summary-grid">
+        <article className="sp-card sfees-summary-card">
+          <Wallet size={30} aria-hidden="true" />
+          <h3>Total Fees</h3>
+          <p className="sfees-summary-val">
+            ₹{totalFeesNum.toLocaleString("en-IN")}
+          </p>
+          <span>Calculated from ledger records</span>
+        </article>
+
+        <article className="sp-card sfees-summary-card sfees-summary-card--paid">
+          <CheckCircle2 size={30} aria-hidden="true" />
+          <h3>Total Paid</h3>
+          <p className="sfees-summary-val">
+            ₹{totalPaidNum.toLocaleString("en-IN")}
+          </p>
+          <span>Confirmed payments</span>
+        </article>
+
+        <article
+          className={`sp-card sfees-summary-card ${
+            isPaidAll
+              ? "sfees-summary-card--paid"
+              : isOverdue
+                ? "sfees-summary-card--overdue"
+                : "sfees-summary-card--pending"
+          }`}
+        >
+          {isPaidAll ? (
+            <CheckCircle2 size={30} aria-hidden="true" />
+          ) : (
+            <AlertTriangle size={30} aria-hidden="true" />
+          )}
+          <h3>Balance &amp; Status</h3>
+          <p className="sfees-summary-val">
+            {isPaidAll
+              ? "Paid"
+              : `₹${totalDueNum.toLocaleString("en-IN")} (${
+                  isOverdue ? "Overdue" : "Pending"
+                })`}
+          </p>
+          <span>
+            {isPaidAll
+              ? "All dues cleared"
+              : `Due Date: ${feeData.dueDate || "10 Aug 2026"}`}
+          </span>
+        </article>
+      </section>
+
+      <section className="sfees-banner-card">
+        <div className="sfees-banner-left">
+          <CreditCard size={36} aria-hidden="true" />
+          <div>
+            <h2>
+              {isPaidAll
+                ? "All Semester Fees Cleared"
+                : `${feeData.currentSemester} Tuition & Examination Fee (${
+                    isOverdue ? "Overdue" : "Pending"
+                  })`}
+            </h2>
+            <p>
+              {isPaidAll
+                ? "No outstanding balance for your current academic term."
+                : `Due Date: ${feeData.dueDate || "10 Aug 2026"} · Payable Amount: ${feeData.termFee} · Demo Payment - no money is charged`}
+            </p>
+          </div>
+        </div>
+
+        {!isPaidAll ? (
+          <button
+            type="button"
+            className="sp-btn sp-btn--light"
+            onClick={() => {
+              setPayError("");
+              setShowPayModal(true);
+            }}
+          >
+            <CreditCard size={18} />
+            Demo Pay {feeData.termFee}
+          </button>
+        ) : (
+          latestPaidRow && (
+            <button
+              type="button"
+              className="sp-btn sp-btn--light"
+              onClick={() => handleDownloadRowReceipt(latestPaidRow)}
+            >
+              <Download size={18} />
+              Download Latest Receipt
+            </button>
+          )
+        )}
+      </section>
+
+      <section className="sp-card sfees-history-card">
+        <div className="sfees-history-header">
+          <div>
+            <h2>Payment History</h2>
+            <p>Receipts are downloadable only for Paid transactions.</p>
+          </div>
+        </div>
+
+        {feeHistory.length === 0 ? (
+          <div className="sfees-empty">No fee records available yet.</div>
+        ) : (
+          <div className="sp-table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th className="sp-table-th">Semester</th>
+                  <th className="sp-table-th">Amount</th>
+                  <th className="sp-table-th">Payment / Due Date</th>
+                  <th className="sp-table-th">Transaction ID</th>
+                  <th className="sp-table-th">Status</th>
+                  <th className="sp-table-th">Receipt</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {feeHistory.map((fee) => (
+                  <tr className="sp-table-tr" key={fee.id || fee.txnId}>
+                    <td className="sp-table-td">
+                      <strong>{fee.semester}</strong>
+                    </td>
+                    <td className="sp-table-td">{fee.amount}</td>
+                    <td className="sp-table-td">
+                      <span className="sfees-date-cell">
+                        <CalendarDays size={15} aria-hidden="true" />
+                        {fee.date}
+                      </span>
+                    </td>
+                    <td className="sp-table-td">
+                      <code>{fee.txnId || "-"}</code>
+                    </td>
+                    <td className="sp-table-td">
+                      <span
+                        className={`sfees-badge ${
+                          fee.status === "Paid"
+                            ? "sfees-badge--paid"
+                            : fee.status === "Overdue"
+                              ? "sfees-badge--overdue"
+                              : "sfees-badge--pending"
+                        }`}
+                      >
+                        {fee.status}
+                      </span>
+                    </td>
+                    <td className="sp-table-td">
+                      {fee.status === "Paid" &&
+                      fee.canDownloadReceipt &&
+                      fee.receiptNo ? (
+                        <button
+                          type="button"
+                          className="sp-btn sp-btn--secondary sp-btn--sm"
+                          onClick={() => handleDownloadRowReceipt(fee)}
+                        >
+                          <Download size={14} />
+                          Receipt
+                        </button>
+                      ) : (
+                        <span className="sfees-no-receipt">Not available</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* Demo Payment Modal (<dialog>) */}
+      <dialog
+        ref={payDialogRef}
+        className="sfees-dialog"
+        aria-labelledby={payTitleId}
+        onCancel={(e) => {
+          e.preventDefault();
+          closePayModal();
+        }}
+      >
+        <div className="sfees-dialog-inner">
+          <div className="sfees-dialog-header">
+            <h1 id={payTitleId}>Demo Fee Payment</h1>
+            <button
+              type="button"
+              className="sfees-close-btn"
+              aria-label="Close modal"
+              onClick={closePayModal}
+              disabled={isProcessing}
+            >
+              <X size={20} />
+            </button>
+          </div>
+
+          <form onSubmit={handleProcessPayment} className="sfees-dialog-form">
+            <div className="sp-alert sp-alert--info">
+              <Info size={18} />
+              <span>
+                <strong>Demo Payment - no money is charged.</strong> This
+                simulates a fee settlement with the campus server.
+              </span>
+            </div>
+
+            <div className="sfees-field">
+              <label>Student Name &amp; Enrollment</label>
+              <input
+                type="text"
+                value={`${feeData.studentName} (${feeData.enrollment})`}
+                readOnly
+                disabled
+              />
+            </div>
+
+            <div className="sfees-field">
+              <label>Payable Term &amp; Amount (Server Verified)</label>
+              <input
+                type="text"
+                value={`${feeData.termFee} (${feeData.currentSemester})`}
+                readOnly
+                disabled
+              />
+            </div>
+
+            <div className="sfees-field">
+              <label>Select Demo Payment Mode</label>
+              <div className="sfees-mode-group">
+                {PAYMENT_MODES.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`sp-btn sp-btn--sm ${
+                      paymentMode === mode
+                        ? "sp-btn--primary"
+                        : "sp-btn--ghost"
+                    }`}
+                    onClick={() => setPaymentMode(mode)}
+                    disabled={isProcessing}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {payError && (
+              <div className="sp-alert sp-alert--error" role="alert">
+                <AlertCircle size={18} />
+                <span>{payError}</span>
+              </div>
+            )}
+
+            <div className="sfees-dialog-footer">
+              <button
+                type="button"
+                className="sp-btn sp-btn--ghost"
+                onClick={closePayModal}
+                disabled={isProcessing}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="sp-btn sp-btn--primary"
+                disabled={isProcessing}
+              >
+                {isProcessing
+                  ? "Confirming..."
+                  : `Confirm Demo Pay (${feeData.termFee})`}
+              </button>
+            </div>
+          </form>
+        </div>
+      </dialog>
     </div>
   );
 }

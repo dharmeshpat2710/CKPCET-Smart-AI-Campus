@@ -1,430 +1,680 @@
-import { useState, useEffect } from "react";
-import "./AdminPlacements.css";
+import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   BriefcaseBusiness,
   Plus,
   Search,
-  Eye,
   Pencil,
-  Trash2,
+  Archive,
   X,
-  Award,
-  Users,
+  CheckCircle2,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
+import { API_BASE_URL } from "../../services/api";
+import "./AdminPlacements.css";
 
-const initialPlacements = [
-  {
-    id: 1,
-    company: "Tata Consultancy Services (TCS)",
-    role: "System Engineer / Digital Specialist",
-    package: "7.2 LPA",
-    eligible: "IT, CE (Min 6.5 CPI)",
-    date: "22 Jul 2026",
-    status: "Open",
-    registered: 112,
-  },
-  {
-    id: 2,
-    company: "Infosys",
-    role: "Specialist Programmer",
-    package: "6.0 LPA",
-    eligible: "All Engineering Branches",
-    date: "25 Jul 2026",
-    status: "Open",
-    registered: 145,
-  },
-  {
-    id: 3,
-    company: "Accenture",
-    role: "Associate Software Engineer",
-    package: "6.5 LPA",
-    eligible: "IT, CE, AI",
-    date: "28 Jul 2026",
-    status: "Closed",
-    registered: 98,
-  },
-  {
-    id: 4,
-    company: "Capgemini",
-    role: "Senior Analyst",
-    package: "5.5 LPA",
-    eligible: "IT, CE, EC",
-    date: "30 Jul 2026",
-    status: "Upcoming",
-    registered: 64,
-  },
-  {
-    id: 5,
-    company: "L&T Infotech",
-    role: "Graduate Engineer Trainee",
-    package: "6.2 LPA",
-    eligible: "IT, CE, Mechanical, Civil",
-    date: "05 Aug 2026",
-    status: "Upcoming",
-    registered: 80,
-  },
-];
+function clearSessionAndRedirect(navigate) {
+  localStorage.removeItem("authToken");
+  localStorage.removeItem("userRole");
+  localStorage.removeItem("user");
+  localStorage.removeItem("facultyProfile");
+  localStorage.removeItem("studentProfile");
+  localStorage.removeItem("userProfile");
+  navigate("/login", { replace: true });
+}
 
 function AdminPlacements() {
-  const [drivesList, setDrivesList] = useState(initialPlacements);
+  const navigate = useNavigate();
+
+  const [drivesList, setDrivesList] = useState([]);
+  const [summary, setSummary] = useState({
+    activeCompanies: 0,
+    archivedCount: 0,
+    openDrives: 0,
+    totalRegistrations: 0,
+    highestPackageLpa: null,
+    averagePackageLpa: null,
+  });
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("Active");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [statusBanner, setStatusBanner] = useState({ type: "", text: "" });
+
+  // Add / Edit modal
   const [showModal, setShowModal] = useState(false);
   const [editingDrive, setEditingDrive] = useState(null);
-
-  const fetchPlacements = () => {
-    fetch("http://localhost:5000/api/admin/placements")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.placements) && data.placements.length > 0) {
-          setDrivesList(data.placements);
-        }
-      })
-      .catch((err) => console.warn("Using fallback placements:", err));
-  };
-
-  useEffect(() => {
-    fetchPlacements();
-  }, []);
-
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState("");
   const [formData, setFormData] = useState({
     company: "",
     role: "",
-    package: "",
-    eligible: "IT, CE",
-    date: "",
-    status: "Open",
-    registered: 0,
+    packageLpa: "",
+    eligible: "",
+    driveDate: "",
+    status: "Upcoming",
+    registered: "0",
+    isArchived: false,
   });
 
-  const filteredDrives = drivesList.filter((d) => {
-    const matchesStatus =
-      statusFilter === "All" || d.status === statusFilter;
-    const q = search.toLowerCase();
-    const matchesSearch =
-      d.company.toLowerCase().includes(q) ||
-      d.role.toLowerCase().includes(q) ||
-      d.eligible.toLowerCase().includes(q);
+  // Archive modal
+  const [archiveTarget, setArchiveTarget] = useState(null);
+  const [archiving, setArchiving] = useState(false);
+  const [archiveError, setArchiveError] = useState("");
 
-    return matchesStatus && matchesSearch;
-  });
-
-  const handleSaveDrive = async (e) => {
-    e.preventDefault();
-    if (!formData.company.trim() || !formData.package.trim()) {
-      alert("Please provide company name and salary package.");
+  const fetchPlacements = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
       return;
     }
 
+    setLoading(true);
+    setError("");
     try {
-      if (editingDrive) {
-        const res = await fetch(`http://localhost:5000/api/admin/placements/${encodeURIComponent(editingDrive.id)}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert("Placement drive details updated successfully in database!");
-        }
-      } else {
-        const res = await fetch("http://localhost:5000/api/admin/placements", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(formData),
-        });
-        const data = await res.json();
-        if (data.success) {
-          alert("New campus recruitment drive saved in database!");
-        }
+      const res = await fetch(`${API_BASE_URL}/admin/placements`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Unable to fetch placement drives.");
+      }
+
+      setDrivesList(Array.isArray(data.placements) ? data.placements : []);
+      if (data.summary) setSummary(data.summary);
     } catch (err) {
-      console.error("Error saving placement drive:", err);
-      if (editingDrive) {
-        setDrivesList(
-          drivesList.map((d) =>
-            d.id === editingDrive.id ? { ...d, ...formData } : d
-          )
-        );
-      } else {
-        const newDrive = {
-          id: Date.now(),
-          ...formData,
-        };
-        setDrivesList([newDrive, ...drivesList]);
-      }
+      setError(err.message || "Failed to connect to placement server.");
+    } finally {
+      setLoading(false);
     }
+  }, [navigate]);
 
+  useEffect(() => {
     fetchPlacements();
-    setShowModal(false);
-    setEditingDrive(null);
-  };
+  }, [fetchPlacements]);
 
-  const handleEdit = (item) => {
-    setEditingDrive(item);
-    setFormData(item);
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") {
+        if (showModal && !saving) setShowModal(false);
+        if (archiveTarget && !archiving) setArchiveTarget(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showModal, saving, archiveTarget, archiving]);
+
+  const openAddModal = () => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    setEditingDrive(null);
+    setModalError("");
+    setFormData({
+      company: "",
+      role: "",
+      packageLpa: "",
+      eligible: "IT, CE (Min 6.5 CPI)",
+      driveDate: todayIso,
+      status: "Upcoming",
+      registered: "0",
+      isArchived: false,
+    });
     setShowModal(true);
   };
 
-  const handleDelete = async (id, company) => {
-    if (window.confirm(`Are you sure you want to remove the placement drive for ${company}?`)) {
-      try {
-        await fetch(`http://localhost:5000/api/admin/placements/${encodeURIComponent(id)}`, {
-          method: "DELETE",
-        });
-        fetchPlacements();
-      } catch (err) {
-        console.error("Error deleting placement drive:", err);
-        setDrivesList(drivesList.filter((d) => d.id !== id));
+  const openEditModal = (drive) => {
+    setEditingDrive(drive);
+    setModalError("");
+    setFormData({
+      company: drive.company || "",
+      role: drive.role || "",
+      packageLpa: String(drive.packageLpa ?? ""),
+      eligible: drive.eligible || "",
+      driveDate: drive.driveDate || "",
+      status: drive.isArchived ? "Open" : drive.status || "Open",
+      registered: String(drive.registered ?? 0),
+      isArchived: Boolean(drive.isArchived),
+    });
+    setShowModal(true);
+  };
+
+  const handleSaveDrive = async (e) => {
+    e.preventDefault();
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    const lpaNum = Number(formData.packageLpa);
+    const regNum = parseInt(formData.registered, 10);
+
+    if (!formData.company.trim() || !formData.role.trim()) {
+      setModalError("Company name and job role are required.");
+      return;
+    }
+    if (!Number.isFinite(lpaNum) || lpaNum <= 0) {
+      setModalError("Package in LPA must be a positive number.");
+      return;
+    }
+    if (!formData.driveDate) {
+      setModalError("Please select a drive date.");
+      return;
+    }
+    if (!Number.isFinite(regNum) || regNum < 0) {
+      setModalError("Registered count cannot be negative.");
+      return;
+    }
+
+    setSaving(true);
+    setModalError("");
+    try {
+      const url = editingDrive
+        ? `${API_BASE_URL}/admin/placements/${encodeURIComponent(editingDrive.id)}`
+        : `${API_BASE_URL}/admin/placements`;
+
+      const res = await fetch(url, {
+        method: editingDrive ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          company: formData.company.trim(),
+          role: formData.role.trim(),
+          packageLpa: Number(lpaNum.toFixed(2)),
+          eligible: formData.eligible.trim(),
+          driveDate: formData.driveDate,
+          status: formData.status,
+          registered: regNum,
+          ...(editingDrive ? { isArchived: formData.isArchived } : {}),
+        }),
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
       }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Unable to save placement drive.");
+      }
+
+      setShowModal(false);
+      setEditingDrive(null);
+      setStatusBanner({ type: "success", text: data.message });
+      await fetchPlacements();
+    } catch (err) {
+      setModalError(err.message || "Error saving placement drive.");
+    } finally {
+      setSaving(false);
     }
   };
 
+  const handleConfirmArchive = async () => {
+    if (!archiveTarget) return;
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      clearSessionAndRedirect(navigate);
+      return;
+    }
+
+    setArchiving(true);
+    setArchiveError("");
+    try {
+      const res = await fetch(
+        `${API_BASE_URL}/admin/placements/${encodeURIComponent(archiveTarget.id)}/archive`,
+        {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+        }
+      );
+
+      if (res.status === 401 || res.status === 403) {
+        clearSessionAndRedirect(navigate);
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Unable to archive placement drive.");
+      }
+
+      setArchiveTarget(null);
+      setStatusBanner({ type: "success", text: data.message });
+      await fetchPlacements();
+    } catch (err) {
+      setArchiveError(err.message || "Failed to archive placement drive.");
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const q = search.trim().toLowerCase();
+  const filteredDrives = drivesList.filter((d) => {
+    const matchesStatus =
+      statusFilter === "All"
+        ? true
+        : statusFilter === "Active"
+        ? !d.isArchived
+        : statusFilter === "Archived"
+        ? d.isArchived
+        : !d.isArchived && d.status === statusFilter;
+    const matchesSearch =
+      !q ||
+      String(d.company || "").toLowerCase().includes(q) ||
+      String(d.role || "").toLowerCase().includes(q) ||
+      String(d.eligible || "").toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
+
+  const badgeStatusClass = (status) => {
+    const s = String(status || "").toLowerCase();
+    if (s === "open") return "aplc-badge--open";
+    if (s === "upcoming") return "aplc-badge--upcoming";
+    if (s === "archived") return "aplc-badge--archived";
+    return "aplc-badge--closed";
+  };
+
   return (
-    <div className="placements-page">
-      <div className="page-header d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+    <div className="aplc-page">
+      <div className="aplc-header">
         <div>
-          <p className="page-tag">ADMIN PORTAL</p>
-          <h1>Training & Placement Management</h1>
-          <span>Manage corporate recruitment drives, CTC packages, eligibility cutoffs, and shortlisted candidates.</span>
+          <p className="aplc-kicker">TRAINING &amp; PLACEMENT CELL</p>
+          <h1>Placement Drives Management</h1>
+          <p className="aplc-subtitle">
+            Manage corporate recruitment schedules, numeric CTC offers (LPA), and student registrations
+          </p>
         </div>
-
-        <button
-          type="button"
-          className="add-btn border-0"
-          onClick={() => {
-            setEditingDrive(null);
-            setFormData({
-              company: "",
-              role: "",
-              package: "",
-              eligible: "IT, CE (Min 6.5 CPI)",
-              date: "",
-              status: "Upcoming",
-              registered: 0,
-            });
-            setShowModal(true);
-          }}
-        >
-          <Plus size={18} />
-          Add Company Drive
-        </button>
-      </div>
-
-      <div className="stats-grid">
-        <div className="stat-card blue">
-          <BriefcaseBusiness size={30} />
-          <h2>58+</h2>
-          <span>Corporate Recruiters</span>
-        </div>
-
-        <div className="stat-card green">
-          <h2>412</h2>
-          <span>Students Placed</span>
-        </div>
-
-        <div className="stat-card orange">
-          <h2>18.5 LPA</h2>
-          <span>Highest CTC Offered</span>
-        </div>
-
-        <div className="stat-card purple">
-          <h2>6.8 LPA</h2>
-          <span>Average Package</span>
+        <div className="aplc-header-actions">
+          <button
+            type="button"
+            className="aplc-btn aplc-btn--primary"
+            onClick={openAddModal}
+          >
+            <Plus size={16} />
+            <span>Add Company Drive</span>
+          </button>
         </div>
       </div>
 
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-center gap-3 mb-4 bg-white p-3 rounded-4 shadow-sm border">
-        <div className="search-box m-0 flex-1">
-          <Search size={20} />
+      {statusBanner.text && (
+        <div className={`aplc-banner aplc-banner--${statusBanner.type || "success"}`}>
+          {statusBanner.type === "error" ? <AlertCircle size={18} /> : <CheckCircle2 size={18} />}
+          <span>{statusBanner.text}</span>
+          <button
+            type="button"
+            className="aplc-banner-close"
+            aria-label="Close message"
+            onClick={() => setStatusBanner({ type: "", text: "" })}
+          >
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      <div className="aplc-stats-grid">
+        <div className="aplc-stat-card">
+          <span className="aplc-stat-label">Active Companies</span>
+          <strong className="aplc-stat-value">{summary.activeCompanies}</strong>
+          <span className="aplc-stat-sub">
+            {summary.openDrives} open · {summary.archivedCount} archived
+          </span>
+        </div>
+        <div className="aplc-stat-card">
+          <span className="aplc-stat-label">Student Registrations</span>
+          <strong className="aplc-stat-value aplc-stat-value--blue">
+            {summary.totalRegistrations}
+          </strong>
+          <span className="aplc-stat-sub">Across active recruitment drives</span>
+        </div>
+        <div className="aplc-stat-card">
+          <span className="aplc-stat-label">Highest Package</span>
+          <strong className="aplc-stat-value aplc-stat-value--green">
+            {summary.highestPackageLpa !== null ? `${summary.highestPackageLpa} LPA` : "No data"}
+          </strong>
+          <span className="aplc-stat-sub">Calculated from active drives</span>
+        </div>
+        <div className="aplc-stat-card">
+          <span className="aplc-stat-label">Average Package</span>
+          <strong className="aplc-stat-value">
+            {summary.averagePackageLpa !== null ? `${summary.averagePackageLpa} LPA` : "No data"}
+          </strong>
+          <span className="aplc-stat-sub">Mean CTC across active drives</span>
+        </div>
+      </div>
+
+      <div className="aplc-toolbar">
+        <div className="aplc-search-box">
+          <Search size={17} />
           <input
             type="text"
-            placeholder="Search company, job role, or branch eligibility..."
+            placeholder="Search company, job role, or eligible branches..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-
-        <div className="d-flex align-items-center gap-2">
-          <span className="small text-muted">Status:</span>
-          <select
-            className="form-select form-select-sm"
-            style={{ width: "auto" }}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="All">All Drives</option>
+        <div className="aplc-filters">
+          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <option value="Active">All Active Drives</option>
             <option value="Open">Open for Registration</option>
             <option value="Upcoming">Upcoming</option>
-            <option value="Closed">Completed / Closed</option>
+            <option value="Closed">Closed</option>
+            <option value="Archived">Archived Only</option>
+            <option value="All">All Records</option>
           </select>
         </div>
       </div>
 
-      <div className="table-card">
-        <table>
-          <thead>
-            <tr>
-              <th>Recruiting Company</th>
-              <th>Job Designation</th>
-              <th>Package (CTC)</th>
-              <th>Branch Eligibility</th>
-              <th>Drive Date</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
+      {loading ? (
+        <div className="aplc-state">
+          <div className="aplc-spinner" />
+          <p>Loading placement drives...</p>
+        </div>
+      ) : error ? (
+        <div className="aplc-state aplc-state--error">
+          <AlertCircle size={32} />
+          <h2>Could not load placement drives</h2>
+          <p>{error}</p>
+          <button type="button" className="aplc-btn aplc-btn--primary" onClick={fetchPlacements}>
+            <RefreshCw size={16} />
+            <span>Retry</span>
+          </button>
+        </div>
+      ) : filteredDrives.length === 0 ? (
+        <div className="aplc-state">
+          <BriefcaseBusiness size={34} className="aplc-muted-icon" />
+          <h2>No placement drives found</h2>
+          <p>Add a corporate drive or adjust your search and status filters.</p>
+        </div>
+      ) : (
+        <div className="aplc-table-card">
+          <div className="aplc-table-wrap">
+            <table className="aplc-table">
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Job Role</th>
+                  <th>Package (LPA)</th>
+                  <th>Eligibility</th>
+                  <th>Drive Date</th>
+                  <th>Registered</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredDrives.map((item) => (
+                  <tr
+                    key={item.id}
+                    className={item.isArchived ? "aplc-row--archived" : ""}
+                  >
+                    <td>
+                      <strong className="aplc-company">{item.company}</strong>
+                    </td>
+                    <td>{item.role}</td>
+                    <td>
+                      <span className="aplc-chip aplc-chip--green">
+                        {item.packageLpa} LPA
+                      </span>
+                    </td>
+                    <td>{item.eligible}</td>
+                    <td>{item.date || item.driveDate}</td>
+                    <td>{item.registered}</td>
+                    <td>
+                      <span className={`aplc-badge ${badgeStatusClass(item.status)}`}>
+                        {item.status}
+                      </span>
+                    </td>
+                    <td>
+                      <div className="aplc-actions">
+                        <button
+                          type="button"
+                          className="aplc-icon-btn aplc-icon-btn--edit"
+                          title="Edit Drive"
+                          onClick={() => openEditModal(item)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                        {!item.isArchived && (
+                          <button
+                            type="button"
+                            className="aplc-icon-btn aplc-icon-btn--archive"
+                            title="Archive Drive"
+                            onClick={() => {
+                              setArchiveTarget(item);
+                              setArchiveError("");
+                            }}
+                          >
+                            <Archive size={15} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
-          <tbody>
-            {filteredDrives.map((item) => (
-              <tr key={item.id}>
-                <td><strong>{item.company}</strong></td>
-                <td>{item.role}</td>
-                <td><span className="badge bg-success-subtle text-success border border-success-subtle fw-bold">{item.package}</span></td>
-                <td>{item.eligible}</td>
-                <td>{item.date}</td>
-                <td>
-                  <span className={`status ${item.status.toLowerCase()}`}>
-                    {item.status}
-                  </span>
-                </td>
-                <td>
-                  <div className="action-buttons">
-                    <button
-                      type="button"
-                      className="edit-btn"
-                      onClick={() => handleEdit(item)}
-                      title="Edit Drive"
-                    >
-                      <Pencil size={16} />
-                    </button>
-
-                    <button
-                      type="button"
-                      className="delete-btn"
-                      onClick={() => handleDelete(item.id, item.company)}
-                      title="Delete Drive"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {/* ADD / EDIT PLACEMENT DRIVE MODAL */}
+      {/* ADD / EDIT DRIVE MODAL */}
       {showModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 560 }}>
-            <div className="profile-modal-header">
-              <h2>{editingDrive ? "Edit Recruitment Drive" : "Register Corporate Placement Drive"}</h2>
+        <div
+          className="aplc-modal-overlay"
+          onClick={() => {
+            if (!saving) setShowModal(false);
+          }}
+        >
+          <div className="aplc-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="aplc-modal-header">
+              <div>
+                <h2>{editingDrive ? "Edit Placement Drive" : "Register Placement Drive"}</h2>
+                <p>Enter numeric package (LPA) and select drive date using the date picker.</p>
+              </div>
               <button
-                className="close-btn"
+                type="button"
+                className="aplc-close-btn"
                 onClick={() => {
-                  setShowModal(false);
-                  setEditingDrive(null);
+                  if (!saving) setShowModal(false);
                 }}
               >
-                <X size={20} />
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveDrive} className="p-4">
-              <div className="row g-3 mb-3">
-                <div className="col-md-7">
-                  <label className="form-label fw-bold">Company Name</label>
+            <form className="aplc-modal-body" onSubmit={handleSaveDrive}>
+              {modalError && (
+                <div className="aplc-banner aplc-banner--error">
+                  <AlertCircle size={17} />
+                  <span>{modalError}</span>
+                </div>
+              )}
+
+              <div className="aplc-field-row">
+                <div className="aplc-field">
+                  <label htmlFor="aplc-company">Company Name *</label>
                   <input
+                    id="aplc-company"
                     type="text"
-                    className="form-control"
-                    placeholder="e.g. Tata Consultancy Services"
+                    placeholder="e.g., Tata Consultancy Services"
                     value={formData.company}
                     onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                     required
                   />
                 </div>
-
-                <div className="col-md-5">
-                  <label className="form-label fw-bold">Package (CTC)</label>
+                <div className="aplc-field">
+                  <label htmlFor="aplc-package">Package (LPA) *</label>
                   <input
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. 7.5 LPA"
-                    value={formData.package}
-                    onChange={(e) => setFormData({ ...formData, package: e.target.value })}
+                    id="aplc-package"
+                    type="number"
+                    min="0.1"
+                    step="0.1"
+                    placeholder="e.g., 7.2"
+                    value={formData.packageLpa}
+                    onChange={(e) => setFormData({ ...formData, packageLpa: e.target.value })}
                     required
                   />
                 </div>
               </div>
 
-              <div className="mb-3">
-                <label className="form-label fw-bold">Job Role / Designation</label>
+              <div className="aplc-field">
+                <label htmlFor="aplc-role">Job Role / Designation *</label>
                 <input
+                  id="aplc-role"
                   type="text"
-                  className="form-control"
-                  placeholder="e.g. Associate Software Engineer"
+                  placeholder="e.g., Graduate Engineer Trainee"
                   value={formData.role}
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                   required
                 />
               </div>
 
-              <div className="row g-3 mb-3">
-                <div className="col-md-7">
-                  <label className="form-label fw-bold">Eligibility Criteria</label>
+              <div className="aplc-field-row">
+                <div className="aplc-field">
+                  <label htmlFor="aplc-eligible">Branch &amp; CPI Eligibility *</label>
                   <input
+                    id="aplc-eligible"
                     type="text"
-                    className="form-control"
-                    placeholder="e.g. B.E. IT & CE (Min 6.5 CPI)"
+                    placeholder="e.g., IT, CE (Min 6.5 CPI)"
                     value={formData.eligible}
                     onChange={(e) => setFormData({ ...formData, eligible: e.target.value })}
+                    required
                   />
                 </div>
-
-                <div className="col-md-5">
-                  <label className="form-label fw-bold">Drive Date</label>
+                <div className="aplc-field">
+                  <label htmlFor="aplc-date">Drive Date *</label>
                   <input
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g. 15 Aug 2026"
-                    value={formData.date}
-                    onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                    id="aplc-date"
+                    type="date"
+                    value={formData.driveDate}
+                    onChange={(e) => setFormData({ ...formData, driveDate: e.target.value })}
                     required
                   />
                 </div>
               </div>
 
-              <div className="mb-4">
-                <label className="form-label fw-bold">Drive Status</label>
-                <select
-                  className="form-select"
-                  value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                >
-                  <option>Open</option>
-                  <option>Upcoming</option>
-                  <option>Closed</option>
-                </select>
+              <div className="aplc-field-row">
+                <div className="aplc-field">
+                  <label htmlFor="aplc-status">Drive Status</label>
+                  <select
+                    id="aplc-status"
+                    value={formData.status}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  >
+                    <option value="Open">Open</option>
+                    <option value="Upcoming">Upcoming</option>
+                    <option value="Closed">Closed</option>
+                  </select>
+                </div>
+                <div className="aplc-field">
+                  <label htmlFor="aplc-registered">Registered Students</label>
+                  <input
+                    id="aplc-registered"
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={formData.registered}
+                    onChange={(e) => setFormData({ ...formData, registered: e.target.value })}
+                    required
+                  />
+                </div>
               </div>
 
-              <div className="d-flex justify-content-end gap-2">
+              {editingDrive && editingDrive.isArchived && (
+                <label className="aplc-checkbox-row">
+                  <input
+                    type="checkbox"
+                    checked={!formData.isArchived}
+                    onChange={(e) =>
+                      setFormData({ ...formData, isArchived: !e.target.checked })
+                    }
+                  />
+                  <span>Restore this drive back to Active Drives</span>
+                </label>
+              )}
+
+              <div className="aplc-modal-footer">
                 <button
                   type="button"
-                  className="btn btn-secondary"
-                  onClick={() => {
-                    setShowModal(false);
-                    setEditingDrive(null);
-                  }}
+                  className="aplc-btn aplc-btn--outline"
+                  onClick={() => setShowModal(false)}
+                  disabled={saving}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary fw-bold px-4">
-                  {editingDrive ? "Save Changes" : "Publish Drive"}
+                <button type="submit" className="aplc-btn aplc-btn--primary" disabled={saving}>
+                  {saving ? "Saving..." : editingDrive ? "Save Changes" : "Publish Drive"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ARCHIVE CONFIRMATION MODAL */}
+      {archiveTarget && (
+        <div
+          className="aplc-modal-overlay"
+          onClick={() => {
+            if (!archiving) setArchiveTarget(null);
+          }}
+        >
+          <div className="aplc-modal aplc-modal--sm" onClick={(e) => e.stopPropagation()}>
+            <div className="aplc-modal-header">
+              <div>
+                <h2>Archive Placement Drive</h2>
+                <p>{archiveTarget.company}</p>
+              </div>
+              <button
+                type="button"
+                className="aplc-close-btn"
+                onClick={() => {
+                  if (!archiving) setArchiveTarget(null);
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="aplc-modal-body">
+              {archiveError && (
+                <div className="aplc-banner aplc-banner--error">
+                  <AlertCircle size={17} />
+                  <span>{archiveError}</span>
+                </div>
+              )}
+              <p className="aplc-confirm-copy">
+                Archiving removes this drive from active placement metrics while preserving historical
+                registration and package data in the database.
+              </p>
+              <div className="aplc-modal-footer">
+                <button
+                  type="button"
+                  className="aplc-btn aplc-btn--outline"
+                  onClick={() => setArchiveTarget(null)}
+                  disabled={archiving}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="aplc-btn aplc-btn--amber"
+                  onClick={handleConfirmArchive}
+                  disabled={archiving}
+                >
+                  {archiving ? "Archiving..." : "Confirm Archive"}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

@@ -1,51 +1,119 @@
-.assignments-page {
-  padding: 30px;
-  background: #f5f7fb;
-  min-height: 100vh;
+.sasg-page {
+  max-width: 1320px;
+  margin: 0 auto;
 }
 
-.page-header {
-  margin-bottom: 30px;
+.sasg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 28px;
 }
 
-.page-header h1 {
-  font-size: 32px;
-  font-weight: 750;
+.sasg-kicker {
+  margin: 0 0 6px;
+  color: #0b3c7a;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.sasg-header h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 2.5vw, 2.2rem);
+  font-weight: 800;
   color: #0b3c7a;
   letter-spacing: -0.02em;
 }
 
-.page-header p {
+.sasg-header p:last-child {
   color: #64748b;
-  margin-top: 6px;
-  font-size: 15px;
+  margin: 6px 0 0;
+  font-size: 0.95rem;
 }
 
-.assignment-grid {
+/* Loading / Error / Empty States */
+.sasg-state {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+}
+
+.sasg-state--error {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.sasg-state h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.sasg-state p {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.94rem;
+}
+
+.sasg-state-icon--error {
+  color: #dc2626;
+}
+
+.sasg-state-icon--muted {
+  color: #2563eb;
+}
+
+.sasg-spinner {
+  width: 34px;
+  height: 34px;
+  border: 3px solid #dbeafe;
+  border-top-color: #0b3c7a;
+  border-radius: 50%;
+  animation: sasg-spin 0.8s linear infinite;
+}
+
+@keyframes sasg-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Cards Grid */
+.sasg-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 22px;
   align-items: stretch;
 }
 
-.assignment-card {
+.sasg-card {
   background: #ffffff;
   padding: 24px;
   border-radius: 16px;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.05);
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   flex-direction: column;
   height: 100%;
 }
 
-.assignment-card:hover {
+.sasg-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 28px rgba(11, 60, 122, 0.1);
+  box-shadow: 0 12px 26px rgba(11, 60, 122, 0.1);
 }
 
-.assignment-top {
+.sasg-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -54,19 +122,18 @@
   color: #2563eb;
 }
 
-.assignment-top svg {
+.sasg-top svg {
   flex-shrink: 0;
-  color: #2563eb;
 }
 
-.assignment-top span {
+.sasg-badge {
   display: inline-flex;
   align-items: center;
   background: #eff6ff;
-  color: #2563eb;
+  color: #1d4ed8;
   padding: 5px 12px;
-  border-radius: 9999px;
-  font-size: 13px;
+  border-radius: 999px;
+  font-size: 0.78rem;
   font-weight: 700;
   border: 1px solid #bfdbfe;
   white-space: nowrap;
@@ -75,130 +142,106 @@
   text-overflow: ellipsis;
 }
 
-.assignment-card h2 {
-  font-size: 1.25rem;
+.sasg-card h2 {
+  font-size: 1.18rem;
   font-weight: 700;
   color: #0f172a;
-  margin-bottom: 14px;
+  margin: 0 0 14px;
   line-height: 1.4;
-  min-height: 56px;
 }
 
-.assignment-info {
+.sasg-info {
   display: flex;
   flex-direction: column;
   gap: 10px;
   margin-bottom: 20px;
 }
 
-.assignment-info div {
+.sasg-info div {
   display: flex;
   align-items: center;
   gap: 10px;
   color: #475569;
-  font-size: 14px;
+  font-size: 0.9rem;
 }
 
-.assignment-info svg {
+.sasg-info svg {
   color: #64748b;
   flex-shrink: 0;
 }
 
-.assignment-info strong {
+.sasg-info strong {
   color: #0f172a;
   font-weight: 600;
 }
 
-.assignment-status {
+.sasg-status {
   margin-top: auto;
   margin-bottom: 18px;
 }
 
-.submitted,
-.pending,
-.progress {
+.sasg-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 5px 12px;
-  border-radius: 9999px;
-  font-size: 13px;
-  font-weight: 600;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
 }
 
-.submitted {
-  background: #f0fdf4;
-  color: #16a34a;
+.sasg-pill--submitted {
+  background: #ecfdf5;
+  color: #15803d;
   border: 1px solid #bbf7d0;
 }
 
-.pending {
+.sasg-pill--pending {
   background: #fffbeb;
-  color: #d97706;
-  border: 1px solid #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
 }
 
-.progress {
+.sasg-pill--overdue {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.sasg-pill--progress {
   background: #eff6ff;
-  color: #2563eb;
+  color: #1d4ed8;
   border: 1px solid #bfdbfe;
 }
 
-.assignment-btn {
+/* Unified Button Style */
+.sasg-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
-  width: auto;
-  min-width: 160px;
-  height: 44px;
+  gap: 8px;
+  width: 100%;
   min-height: 44px;
-  max-height: 44px;
-  box-sizing: border-box;
-  padding: 0 20px;
-  background: #0b3c7a;
-  color: #ffffff !important;
+  padding: 10px 20px;
   border: none;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 650;
+  border-radius: 10px;
+  background: #0b3c7a;
+  color: #ffffff;
+  font-size: 0.92rem;
+  font-weight: 700;
   text-decoration: none;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 2px 6px rgba(11, 60, 122, 0.18);
+  transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
-.assignment-btn:hover {
-  background: #1e40af;
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(11, 60, 122, 0.28);
-  color: #ffffff !important;
+.sasg-btn:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+  transform: translateY(-1px);
 }
 
-@media (max-width: 768px) {
-  .assignments-page {
-    padding: 20px 16px;
-  }
-
-  .page-header h1 {
-    font-size: 26px;
-  }
-
-  .assignment-grid {
+@media (max-width: 640px) {
+  .sasg-grid {
     grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .assignment-card {
-    padding: 20px;
-  }
-
-  .assignment-card h2 {
-    min-height: auto;
-  }
-
-  .assignment-btn {
-    width: 100%;
-    align-self: stretch;
   }
 }

@@ -1,4 +1,5 @@
-import "./FacultyProfile.css";
+import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   User,
   Mail,
@@ -14,391 +15,623 @@ import {
   Download,
   Lock,
   CheckCircle2,
+  AlertCircle,
+  RefreshCw,
   X,
-  Sparkles,
   ShieldCheck,
-  FileText,
 } from "lucide-react";
-import { useState, useEffect } from "react";
+import { API_BASE_URL } from "../../services/api";
 import { downloadBlob } from "../../utils/downloadHelper";
+import "./FacultyProfile.css";
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 function FacultyProfile() {
-  const getInitialProfile = () => {
-    let storedUser = null;
-    try {
-      storedUser = JSON.parse(
-        localStorage.getItem("faculty_profile") ||
-        localStorage.getItem("user") ||
-        "null"
-      );
-    } catch (e) {}
-
-    const base = {
-      name: "Prof. Suhani Chauhan",
-      designation: "Assistant Professor",
-      department: "Information Technology",
-      facultyId: "CKP2022",
-      gtuCode: "GTU-FAC-2022-114",
-      email: "dharmeshpat2710@gmail.com",
-      mobile: "+91 98251 08121",
-      qualification: "Ph.D. (Computer Engineering), M.Tech (CSE), B.E. (IT)",
-      specialization: "Computer Networks, Web Development, Cloud Computing & Distributed Systems",
-      experience: "8+ Years Teaching & Research",
-      subjects: "Computer Networks (3150710), Web Application Development (3150711)",
-      office: "Room 204, Academic Block B, 2nd Floor",
-      officeHours: "11:30 AM – 01:00 PM & 03:00 PM – 04:15 PM",
-      bio: "Accomplished educator and researcher in Information Technology with deep expertise in computer network architectures, protocol engineering, modern full-stack web platforms, and next-gen AI campus solutions.",
-    };
-
-    if (storedUser) {
-      let sanitizedName = (storedUser.name === "Prof. Harsh Jadav" || storedUser.name === "Harsh Jadav" || storedUser.name === "Dr. Suhani Chauhan")
-        ? base.name
-        : (storedUser.name || base.name);
-      if (sanitizedName === "Dr. Suhani Chauhan") sanitizedName = "Prof. Suhani Chauhan";
-      return {
-        ...base,
-        ...storedUser,
-        name: sanitizedName,
-        email: storedUser.email || base.email,
-        mobile: storedUser.mobile || base.mobile,
-        specialization: storedUser.specialization || base.specialization,
-        office: storedUser.office || storedUser.officeLocation || base.office,
-        officeHours: storedUser.officeHours || base.officeHours,
-        bio: storedUser.bio || base.bio,
-      };
-    }
-    return base;
-  };
-
-  const [profile, setProfile] = useState(getInitialProfile);
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showPasswordModal, setShowPasswordModal] = useState(false);
-  const [editForm, setEditForm] = useState({ ...profile });
-  const [saving, setSaving] = useState(false);
+  const navigate = useNavigate();
+  const [profile, setProfile] = useState(null);
+  const [metrics, setMetrics] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
   const [updateMsg, setUpdateMsg] = useState("");
 
-  useEffect(() => {
-    const fetchRemoteProfile = async () => {
-      try {
-        const token = localStorage.getItem("authToken");
-        const headers = { "Content-Type": "application/json" };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
+  // Edit profile modal
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    mobile: "",
+    specialization: "",
+    office: "",
+    officeHours: "",
+    bio: "",
+  });
+  const [saving, setSaving] = useState(false);
+  const [editError, setEditError] = useState("");
 
-        const res = await fetch("http://localhost:5000/api/faculty/profile", { headers });
-        const data = await res.json();
-        if (data.success && data.profile) {
-          setProfile((prev) => ({
-            ...prev,
-            ...data.profile,
-          }));
-          setEditForm((prev) => ({
-            ...prev,
-            ...data.profile,
-          }));
-          localStorage.setItem("faculty_profile", JSON.stringify(data.profile));
-          const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-          if (storedUser) {
-            localStorage.setItem("user", JSON.stringify({ ...storedUser, ...data.profile }));
-            window.dispatchEvent(new Event("storage"));
-            window.dispatchEvent(new Event("faculty_profile_updated"));
-          }
+  // Change password modal
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+
+  const handleUnauthorized = useCallback(() => {
+    localStorage.removeItem("authToken");
+    localStorage.removeItem("user");
+    localStorage.removeItem("faculty_profile");
+    navigate("/login", { replace: true });
+  }, [navigate]);
+
+  const fetchProfile = useCallback(async () => {
+    const token = localStorage.getItem("authToken");
+    let storedUser = null;
+    try {
+      storedUser = JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      storedUser = null;
+    }
+
+    if (!token || !storedUser || storedUser.role !== "faculty") {
+      handleUnauthorized();
+      return;
+    }
+
+    setLoading(true);
+    setPageError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/faculty/profile`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      if (res.status === 401 || res.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      const contentType = res.headers.get("content-type") || "";
+      if (!contentType.includes("application/json")) {
+        throw new Error("Unexpected response from campus server.");
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.profile) {
+        throw new Error(data?.message || "Failed to load faculty profile.");
+      }
+
+      setProfile(data.profile);
+      setMetrics(
+        data.metrics || {
+          activeCourses: 0,
+          totalStudents: 0,
+          lecturesTaken: 0,
+          avgAttendance: 0,
         }
-      } catch (err) {
-        console.warn("Could not fetch remote faculty profile:", err);
+      );
+    } catch (err) {
+      setPageError(err.message || "Unable to connect to campus server.");
+      setProfile(null);
+    } finally {
+      setLoading(false);
+    }
+  }, [handleUnauthorized]);
+
+  useEffect(() => {
+    fetchProfile();
+  }, [fetchProfile]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== "Escape") return;
+      if (showEditModal && !saving) {
+        setShowEditModal(false);
+      } else if (showPasswordModal && !passwordSaving) {
+        setShowPasswordModal(false);
       }
     };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showEditModal, saving, showPasswordModal, passwordSaving]);
 
-    fetchRemoteProfile();
-  }, []);
+  const handleOpenEditModal = () => {
+    if (!profile) return;
+    setEditError("");
+    setEditForm({
+      name: profile.name || "",
+      mobile: profile.mobile || "",
+      specialization: profile.specialization || "",
+      office: profile.office || "",
+      officeHours: profile.officeHours || "",
+      bio: profile.bio || "",
+    });
+    setShowEditModal(true);
+  };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
     setSaving(true);
+    setEditError("");
     setUpdateMsg("");
 
     try {
-      const token = localStorage.getItem("authToken");
-      const headers = { "Content-Type": "application/json" };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
-
-      const res = await fetch("http://localhost:5000/api/faculty/profile", {
+      const res = await fetch(`${API_BASE_URL}/faculty/profile`, {
         method: "PUT",
-        headers,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify(editForm),
       });
 
-      const data = await res.json();
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
 
-      if (data.success) {
-        const merged = { ...profile, ...editForm, ...(data.profile || {}) };
-        setProfile(merged);
-        localStorage.setItem("faculty_profile", JSON.stringify(merged));
+      const data = await res.json();
+      if (!res.ok || !data?.success || !data?.profile) {
+        throw new Error(data?.message || "Failed to update faculty profile.");
+      }
+
+      setProfile(data.profile);
+      if (data.metrics) setMetrics(data.metrics);
+
+      try {
         const storedUser = JSON.parse(localStorage.getItem("user") || "null");
         if (storedUser) {
-          localStorage.setItem("user", JSON.stringify({ ...storedUser, ...merged }));
-          window.dispatchEvent(new Event("storage"));
+          localStorage.setItem(
+            "user",
+            JSON.stringify({ ...storedUser, name: data.profile.name })
+          );
           window.dispatchEvent(new Event("faculty_profile_updated"));
         }
-        setShowEditModal(false);
-        setUpdateMsg("Faculty dossier updated successfully!");
-        setTimeout(() => setUpdateMsg(""), 4000);
-      } else {
-        alert(data.message || "Failed to update profile.");
+      } catch {
+        // ignore storage sync errors
       }
-    } catch (err) {
-      console.error("Faculty edit error:", err);
-      setProfile({ ...editForm });
-      localStorage.setItem("faculty_profile", JSON.stringify(editForm));
-      const storedUser = JSON.parse(localStorage.getItem("user") || "null");
-      if (storedUser) {
-        localStorage.setItem("user", JSON.stringify({ ...storedUser, ...editForm }));
-        window.dispatchEvent(new Event("storage"));
-        window.dispatchEvent(new Event("faculty_profile_updated"));
-      }
+
       setShowEditModal(false);
-      setUpdateMsg("Faculty dossier updated locally.");
-      setTimeout(() => setUpdateMsg(""), 4000);
+      setUpdateMsg(data.message || "Faculty profile updated successfully.");
+      setTimeout(() => setUpdateMsg(""), 4500);
+    } catch (err) {
+      setEditError(err.message || "Unable to save profile changes.");
     } finally {
       setSaving(false);
     }
   };
 
-  const handleDownloadCV = () => {
-    const html = `<!DOCTYPE html><html><head><title>Faculty Profile - ${profile.name}</title><style>body{font-family:sans-serif;padding:30px;line-height:1.6;}h1{color:#0f3460;}table{width:100%;border-collapse:collapse;margin-top:15px;}td,th{border:1px solid #ddd;padding:8px;}th{background:#f0f4f8;text-align:left;}</style></head><body><h1>C.K. Pithawala College of Engineering & Technology</h1><h2>Faculty Dossier: ${profile.name}</h2><p><strong>Designation:</strong> ${profile.designation} | <strong>Department:</strong> ${profile.department}</p><p><strong>Faculty ID:</strong> ${profile.facultyId} | <strong>GTU Recognition:</strong> ${profile.gtuCode}</p><hr/><h3>Academic & Research Overview</h3><p>${profile.bio}</p><table><tr><th>Qualification</th><td>${profile.qualification}</td></tr><tr><th>Specialization</th><td>${profile.specialization}</td></tr><tr><th>Experience</th><td>${profile.experience}</td></tr><tr><th>Subjects Handled</th><td>${profile.subjects}</td></tr><tr><th>Office & Timings</th><td>${profile.office} (${profile.officeHours})</td></tr><tr><th>Email & Phone</th><td>${profile.email} | ${profile.mobile}</td></tr></table></body></html>`;
-    downloadBlob(`Faculty_Profile_${profile.facultyId}.html`, html);
+  const handleOpenPasswordModal = () => {
+    setPasswordError("");
+    setPasswordForm({
+      currentPassword: "",
+      newPassword: "",
+      confirmPassword: "",
+    });
+    setShowPasswordModal(true);
+  };
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    if (passwordSaving) return;
+
+    const { currentPassword, newPassword, confirmPassword } = passwordForm;
+    if (!currentPassword) {
+      setPasswordError("Please enter your current password.");
+      return;
+    }
+    if (
+      newPassword.length < 8 ||
+      !/[A-Za-z]/.test(newPassword) ||
+      !/\d/.test(newPassword)
+    ) {
+      setPasswordError(
+        "New password must be at least 8 characters and include at least one letter and one number."
+      );
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New password and confirmation do not match.");
+      return;
+    }
+
+    const token = localStorage.getItem("authToken");
+    if (!token) {
+      handleUnauthorized();
+      return;
+    }
+
+    setPasswordSaving(true);
+    setPasswordError("");
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/auth/change-password`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          currentPassword,
+          newPassword,
+        }),
+      });
+
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to update password.");
+      }
+
+      setShowPasswordModal(false);
+      setPasswordForm({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+      setUpdateMsg(data.message || "Password updated successfully.");
+      setTimeout(() => setUpdateMsg(""), 4500);
+    } catch (err) {
+      setPasswordError(err.message || "Could not update password.");
+    } finally {
+      setPasswordSaving(false);
+    }
+  };
+
+  const handleDownloadProfile = () => {
+    if (!profile) return;
+    const safeName = escapeHtml(profile.name);
+    const safeDesignation = escapeHtml(profile.designation || "Not specified");
+    const safeDepartment = escapeHtml(profile.department || "Not specified");
+    const safeFacultyId = escapeHtml(profile.facultyId || "N/A");
+    const safeGtuCode = escapeHtml(profile.gtuCode || "Not specified");
+    const safeBio = escapeHtml(profile.bio || "No biography provided.");
+    const safeQual = escapeHtml(profile.qualification || "Not specified");
+    const safeSpec = escapeHtml(profile.specialization || "Not specified");
+    const safeExp = escapeHtml(profile.experience || "0 Years");
+    const safeSubjects = escapeHtml(profile.subjects || "None assigned");
+    const safeOffice = escapeHtml(profile.office || "Not specified");
+    const safeHours = escapeHtml(profile.officeHours || "Not specified");
+    const safeEmail = escapeHtml(profile.email || "Not specified");
+    const safeMobile = escapeHtml(profile.mobile || "Not specified");
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Faculty Profile - ${safeName}</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 32px; line-height: 1.6; color: #0f172a; }
+    h1 { color: #0b3c7a; margin-bottom: 4px; }
+    h2 { color: #1e3a8a; margin-top: 0; }
+    table { width: 100%; border-collapse: collapse; margin-top: 16px; }
+    th, td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }
+    th { background: #f1f5f9; width: 220px; }
+  </style>
+</head>
+<body>
+  <h1>C.K. Pithawala College of Engineering &amp; Technology</h1>
+  <h2>Faculty Profile: ${safeName}</h2>
+  <p><strong>Designation:</strong> ${safeDesignation} | <strong>Department:</strong> ${safeDepartment}</p>
+  <p><strong>Faculty ID:</strong> ${safeFacultyId} | <strong>GTU Recognition:</strong> ${safeGtuCode}</p>
+  <hr />
+  <h3>Academic Overview</h3>
+  <p>${safeBio}</p>
+  <table>
+    <tr><th>Qualification</th><td>${safeQual}</td></tr>
+    <tr><th>Specialization</th><td>${safeSpec}</td></tr>
+    <tr><th>Experience</th><td>${safeExp}</td></tr>
+    <tr><th>Assigned Subjects</th><td>${safeSubjects}</td></tr>
+    <tr><th>Office &amp; Hours</th><td>${safeOffice} (${safeHours})</td></tr>
+    <tr><th>Email &amp; Mobile</th><td>${safeEmail} | ${safeMobile}</td></tr>
+  </table>
+</body>
+</html>`;
+
+    const fileSlug = String(profile.facultyId || "faculty").replace(/[^a-zA-Z0-9_-]/g, "_");
+    downloadBlob(`Faculty_Profile_${fileSlug}.html`, html);
+  };
+
+  if (loading) {
+    return (
+      <div className="fp-page">
+        <div className="fp-state" role="status" aria-live="polite">
+          <div className="fp-spinner" aria-hidden="true" />
+          <h2>Loading Faculty Profile</h2>
+          <p>Retrieving your verified academic credentials and teaching metrics...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (pageError || !profile) {
+    return (
+      <div className="fp-page">
+        <div className="fp-state fp-state--error" role="alert">
+          <AlertCircle size={32} className="fp-state-icon--error" />
+          <h2>Could not load profile</h2>
+          <p>{pageError || "Faculty profile data is unavailable."}</p>
+          <button type="button" className="fp-btn fp-btn--primary" onClick={fetchProfile}>
+            <RefreshCw size={16} />
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const m = metrics || {
+    activeCourses: 0,
+    totalStudents: 0,
+    lecturesTaken: 0,
+    avgAttendance: 0,
   };
 
   return (
-    <div className="faculty-profile">
-      <div className="profile-header">
-        <div className="profile-info">
-          <div className="faculty-avatar-badge">
-            <GraduationCap size={44} className="text-white" />
+    <div className="fp-page">
+      <header className="fp-header">
+        <div className="fp-header-left">
+          <div className="fp-avatar-badge" aria-hidden="true">
+            <GraduationCap size={38} />
           </div>
-
           <div>
-            <p className="page-tag">FACULTY DOSSIER</p>
+            <p className="fp-kicker">FACULTY DOSSIER</p>
             <h1>{profile.name}</h1>
-            <p className="designation">{profile.designation}</p>
-            <span className="dept-tag">{profile.department} · CKPCET Surat (GTU Code 009)</span>
+            {profile.designation && <p className="fp-designation">{profile.designation}</p>}
+            <p className="fp-subtitle">
+              {profile.department || "Department"} · CKPCET Surat (GTU Code 009)
+            </p>
           </div>
         </div>
 
-        <div className="faculty-profile-actions">
+        <div className="fp-header-actions">
           <button
             type="button"
-            className="faculty-profile-btn faculty-profile-btn-edit"
-            onClick={() => {
-              setEditForm({ ...profile });
-              setShowEditModal(true);
-            }}
+            className="fp-btn fp-btn--secondary"
+            onClick={handleOpenEditModal}
           >
-            <Edit size={16} />
+            <Edit size={16} aria-hidden="true" />
             <span>Edit Profile</span>
           </button>
 
           <button
             type="button"
-            className="faculty-profile-btn faculty-profile-btn-export"
-            onClick={handleDownloadCV}
+            className="fp-btn fp-btn--primary"
+            onClick={handleDownloadProfile}
           >
-            <Download size={16} />
-            <span>Export Profile PDF</span>
+            <Download size={16} aria-hidden="true" />
+            <span>Download Profile</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {updateMsg && (
-        <div className="alert alert-success d-flex align-items-center mb-4 py-2 px-3">
-          <CheckCircle2 size={20} className="me-2 text-success flex-shrink-0" />
-          <span className="fw-semibold">{updateMsg}</span>
+        <div className="fp-banner fp-banner--success" role="status">
+          <CheckCircle2 size={18} />
+          <span>{updateMsg}</span>
         </div>
       )}
 
-      <div className="profile-grid">
+      <div className="fp-grid">
         {/* PERSONAL & GTU CREDENTIALS */}
-        <div className="profile-card">
-          <h2>Personal & Institutional Details</h2>
+        <section className="fp-card">
+          <h2>Personal &amp; Institutional Details</h2>
 
-          <div className="info-row">
-            <User size={18} />
+          <div className="fp-info-row">
+            <User size={17} aria-hidden="true" />
             <span>Faculty ID</span>
-            <strong>{profile.facultyId}</strong>
+            <strong>{profile.facultyId || "Not assigned"}</strong>
           </div>
 
-          <div className="info-row">
-            <ShieldCheck size={18} />
+          <div className="fp-info-row">
+            <ShieldCheck size={17} aria-hidden="true" />
             <span>GTU Code</span>
-            <strong>{profile.gtuCode}</strong>
+            <strong>{profile.gtuCode || "Not specified"}</strong>
           </div>
 
-          <div className="info-row">
-            <Mail size={18} />
+          <div className="fp-info-row">
+            <Mail size={17} aria-hidden="true" />
             <span>Email</span>
-            <strong>{profile.email}</strong>
+            <strong>{profile.email || "Not specified"}</strong>
           </div>
 
-          <div className="info-row">
-            <Phone size={18} />
+          <div className="fp-info-row">
+            <Phone size={17} aria-hidden="true" />
             <span>Mobile</span>
-            <strong>{profile.mobile}</strong>
+            <strong>{profile.mobile || "Not specified"}</strong>
           </div>
 
-          <div className="info-row">
-            <Building2 size={18} />
+          <div className="fp-info-row">
+            <Building2 size={17} aria-hidden="true" />
             <span>Department</span>
-            <strong>{profile.department}</strong>
+            <strong>{profile.department || "Not specified"}</strong>
           </div>
 
-          <div className="card-action-footer">
+          <div className="fp-card-footer">
             <button
               type="button"
-              className="change-password"
-              onClick={() => setShowPasswordModal(true)}
+              className="fp-btn fp-btn--secondary fp-btn--sm"
+              onClick={handleOpenPasswordModal}
             >
-              <Lock size={16} /> Change Portal Password
+              <Lock size={15} aria-hidden="true" />
+              <span>Change Password</span>
             </button>
           </div>
-        </div>
+        </section>
 
         {/* ACADEMIC & TEACHING DETAILS */}
-        <div className="profile-card">
-          <h2>Academic & Research Details</h2>
+        <section className="fp-card">
+          <h2>Academic &amp; Teaching Details</h2>
 
-          <div className="info-row">
-            <GraduationCap size={18} />
+          <div className="fp-info-row">
+            <GraduationCap size={17} aria-hidden="true" />
             <span>Qualification</span>
-            <strong>{profile.qualification}</strong>
+            <strong>{profile.qualification || "Not specified"}</strong>
           </div>
 
-          <div className="info-row">
-            <BookOpen size={18} />
+          <div className="fp-info-row">
+            <BookOpen size={17} aria-hidden="true" />
             <span>Specialization</span>
-            <strong>{profile.specialization}</strong>
+            <strong>{profile.specialization || "Not specified"}</strong>
           </div>
 
-          <div className="info-row">
-            <Briefcase size={18} />
+          <div className="fp-info-row">
+            <Briefcase size={17} aria-hidden="true" />
             <span>Experience</span>
-            <strong>{profile.experience}</strong>
+            <strong>{profile.experience || `${Number(profile.experienceYears ?? 0)} Years`}</strong>
           </div>
 
-          <div className="info-row">
-            <BookOpen size={18} />
-            <span>Current Subjects</span>
-            <strong>{profile.subjects}</strong>
+          <div className="fp-info-row">
+            <BookOpen size={17} aria-hidden="true" />
+            <span>Assigned Subjects</span>
+            <strong>{profile.subjects || "No courses assigned"}</strong>
           </div>
-        </div>
+        </section>
 
         {/* TEACHING METRICS */}
-        <div className="profile-card">
+        <section className="fp-card">
           <h2>Semester Teaching Metrics</h2>
 
-          <div className="stats-grid">
-            <div className="stat-box">
-              <h3>3</h3>
+          <div className="fp-metrics-grid">
+            <div className="fp-metric-box">
+              <h3>{Number(m.activeCourses ?? 0)}</h3>
               <p>Active Courses</p>
             </div>
 
-            <div className="stat-box">
-              <h3>198</h3>
+            <div className="fp-metric-box">
+              <h3>{Number(m.totalStudents ?? 0)}</h3>
               <p>Total Students</p>
             </div>
 
-            <div className="stat-box">
-              <h3>56</h3>
-              <p>Labs & Lectures</p>
+            <div className="fp-metric-box">
+              <h3>{Number(m.lecturesTaken ?? 0)}</h3>
+              <p>Lectures Taken</p>
             </div>
 
-            <div className="stat-box">
-              <h3>94.2%</h3>
+            <div className="fp-metric-box">
+              <h3>{Number(m.avgAttendance ?? 0)}%</h3>
               <p>Avg. Attendance</p>
             </div>
           </div>
-        </div>
+        </section>
 
         {/* RESEARCH & PUBLICATIONS */}
-        <div className="profile-card">
-          <h2>Research & Honors</h2>
+        <section className="fp-card fp-card--span2">
+          <h2>Research &amp; Honors</h2>
 
-          <div className="info-row">
-            <Award size={18} />
-            <span>Research Papers</span>
-            <strong>18 Scopus / IEEE Indexed</strong>
+          <div className="fp-info-row">
+            <Award size={17} aria-hidden="true" />
+            <span>Publications</span>
+            <strong>{Number(profile.publicationsCount ?? 0)}</strong>
           </div>
 
-          <div className="info-row">
-            <Award size={18} />
-            <span>Patents Filed</span>
-            <strong>2 Published (Indian Patent Office)</strong>
+          <div className="fp-info-row">
+            <Award size={17} aria-hidden="true" />
+            <span>Patents</span>
+            <strong>{Number(profile.patentsCount ?? 0)}</strong>
           </div>
 
-          <div className="info-row">
-            <Award size={18} />
-            <span>Funded Projects</span>
-            <strong>₹14.5 Lakhs (GUJCOST / AICTE)</strong>
+          <div className="fp-info-row">
+            <Award size={17} aria-hidden="true" />
+            <span>Funded Grants</span>
+            <strong>{profile.fundedGrants || "None recorded"}</strong>
           </div>
 
-          <div className="info-row">
-            <Award size={18} />
-            <span>Memberships</span>
-            <strong>Senior Member IEEE, Life Member ISTE</strong>
+          <div className="fp-info-row">
+            <Award size={17} aria-hidden="true" />
+            <span>Biography</span>
+            <strong>{profile.bio || "No biography added."}</strong>
           </div>
-        </div>
+        </section>
 
         {/* OFFICE & CONSULTATION HOURS */}
-        <div className="profile-card">
-          <h2>Office & Student Hours</h2>
+        <section className="fp-card">
+          <h2>Office &amp; Student Hours</h2>
 
-          <div className="info-row">
-            <MapPin size={18} />
-            <span>Location</span>
-            <strong>{profile.office}</strong>
+          <div className="fp-info-row">
+            <MapPin size={17} aria-hidden="true" />
+            <span>Office Location</span>
+            <strong>{profile.office || "Not specified"}</strong>
           </div>
 
-          <div className="info-row">
-            <Clock3 size={18} />
-            <span>Consultation</span>
-            <strong>{profile.officeHours}</strong>
+          <div className="fp-info-row">
+            <Clock3 size={17} aria-hidden="true" />
+            <span>Consultation Hours</span>
+            <strong>{profile.officeHours || "Not specified"}</strong>
           </div>
-
-          <div className="info-row">
-            <Clock3 size={18} />
-            <span>Availability</span>
-            <strong>Monday to Friday (Working Days)</strong>
-          </div>
-        </div>
+        </section>
       </div>
 
       {/* EDIT PROFILE MODAL */}
       {showEditModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 620 }}>
-            <div className="profile-modal-header">
-              <h2>Edit Faculty Information</h2>
-              <button className="close-btn" onClick={() => setShowEditModal(false)}>
-                <X size={20} />
+        <div
+          className="fp-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fp-edit-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !saving) setShowEditModal(false);
+          }}
+        >
+          <div className="fp-modal">
+            <div className="fp-modal-header">
+              <h2 id="fp-edit-title">Edit Faculty Information</h2>
+              <button
+                type="button"
+                className="fp-close-btn"
+                onClick={() => !saving && setShowEditModal(false)}
+                aria-label="Close dialog"
+              >
+                <X size={18} />
               </button>
             </div>
 
-            <form onSubmit={handleEditSubmit} className="p-4">
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Full Name</label>
+            <form onSubmit={handleEditSubmit} className="fp-modal-body">
+              {editError && (
+                <div className="fp-banner fp-banner--error" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div className="fp-form-row">
+                <div className="fp-field">
+                  <label htmlFor="fp-edit-name">Full Name</label>
                   <input
+                    id="fp-edit-name"
                     type="text"
-                    className="form-control"
                     value={editForm.name}
                     onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                     required
                   />
                 </div>
 
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Mobile Number</label>
+                <div className="fp-field">
+                  <label htmlFor="fp-edit-mobile">Mobile Number</label>
                   <input
+                    id="fp-edit-mobile"
                     type="text"
-                    className="form-control"
                     value={editForm.mobile}
                     onChange={(e) => setEditForm({ ...editForm, mobile: e.target.value })}
                     required
@@ -406,62 +639,65 @@ function FacultyProfile() {
                 </div>
               </div>
 
-              <div className="mb-3">
-                <label className="form-label fw-bold small">Specialization</label>
+              <div className="fp-field">
+                <label htmlFor="fp-edit-spec">Specialization</label>
                 <input
+                  id="fp-edit-spec"
                   type="text"
-                  className="form-control"
                   value={editForm.specialization}
-                  onChange={(e) => setEditForm({ ...editForm, specialization: e.target.value })}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, specialization: e.target.value })
+                  }
                   required
                 />
               </div>
 
-              <div className="row g-3 mb-3">
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Office Location</label>
+              <div className="fp-form-row">
+                <div className="fp-field">
+                  <label htmlFor="fp-edit-office">Office Location</label>
                   <input
+                    id="fp-edit-office"
                     type="text"
-                    className="form-control"
                     value={editForm.office}
                     onChange={(e) => setEditForm({ ...editForm, office: e.target.value })}
                     required
                   />
                 </div>
 
-                <div className="col-md-6">
-                  <label className="form-label fw-bold small">Office Hours</label>
+                <div className="fp-field">
+                  <label htmlFor="fp-edit-hours">Office Hours</label>
                   <input
+                    id="fp-edit-hours"
                     type="text"
-                    className="form-control"
                     value={editForm.officeHours}
-                    onChange={(e) => setEditForm({ ...editForm, officeHours: e.target.value })}
-                    required
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, officeHours: e.target.value })
+                    }
                   />
                 </div>
               </div>
 
-              <div className="mb-4">
-                <label className="form-label fw-bold small">Brief Academic Biography</label>
+              <div className="fp-field">
+                <label htmlFor="fp-edit-bio">Academic Biography</label>
                 <textarea
-                  className="form-control"
-                  rows="3"
+                  id="fp-edit-bio"
+                  rows={3}
                   value={editForm.bio}
                   onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
                 />
               </div>
 
-              <div className="d-flex justify-content-end gap-2">
+              <div className="fp-modal-footer">
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="fp-btn fp-btn--secondary"
                   onClick={() => setShowEditModal(false)}
                   disabled={saving}
                 >
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary fw-bold px-4" disabled={saving}>
-                  {saving ? "Saving Changes..." : "Save Changes"}
+                <button type="submit" className="fp-btn fp-btn--primary" disabled={saving}>
+                  {saving ? "Saving..." : "Save Changes"}
                 </button>
               </div>
             </form>
@@ -471,49 +707,103 @@ function FacultyProfile() {
 
       {/* CHANGE PASSWORD MODAL */}
       {showPasswordModal && (
-        <div className="profile-modal-overlay" style={{ zIndex: 1060 }}>
-          <div className="profile-modal" style={{ maxWidth: 500 }}>
-            <div className="profile-modal-header">
-              <h2>Change Password</h2>
-              <button className="close-btn" onClick={() => setShowPasswordModal(false)}>
-                <X size={20} />
+        <div
+          className="fp-modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="fp-pwd-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !passwordSaving) {
+              setShowPasswordModal(false);
+            }
+          }}
+        >
+          <div className="fp-modal fp-modal--compact">
+            <div className="fp-modal-header">
+              <h2 id="fp-pwd-title">Change Password</h2>
+              <button
+                type="button"
+                className="fp-close-btn"
+                onClick={() => !passwordSaving && setShowPasswordModal(false)}
+                aria-label="Close dialog"
+              >
+                <X size={18} />
               </button>
             </div>
 
-            <div className="p-4">
-              <div className="mb-3">
-                <label className="form-label fw-bold small">Current Password</label>
-                <input type="password" className="form-control" placeholder="Enter current password" />
-              </div>
-              <div className="mb-3">
-                <label className="form-label fw-bold small">New Password</label>
-                <input type="password" className="form-control" placeholder="Enter new password (min 8 chars)" />
-              </div>
-              <div className="mb-4">
-                <label className="form-label fw-bold small">Confirm New Password</label>
-                <input type="password" className="form-control" placeholder="Confirm new password" />
+            <form onSubmit={handlePasswordSubmit} className="fp-modal-body">
+              {passwordError && (
+                <div className="fp-banner fp-banner--error" role="alert">
+                  <AlertCircle size={16} />
+                  <span>{passwordError}</span>
+                </div>
+              )}
+
+              <div className="fp-field">
+                <label htmlFor="fp-pwd-current">Current Password</label>
+                <input
+                  id="fp-pwd-current"
+                  type="password"
+                  autoComplete="current-password"
+                  placeholder="Enter current password"
+                  value={passwordForm.currentPassword}
+                  onChange={(e) =>
+                    setPasswordForm({ ...passwordForm, currentPassword: e.target.value })
+                  }
+                  required
+                />
               </div>
 
-              <div className="d-flex justify-content-end gap-2">
+              <div className="fp-field">
+                <label htmlFor="fp-pwd-new">
+                  New Password (8+ chars with a letter and a number)
+                </label>
+                <input
+                  id="fp-pwd-new"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Enter new password"
+                  value={passwordForm.newPassword}
+                  onChange={(e) =>
+                    setPasswordForm({ ...passwordForm, newPassword: e.target.value })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="fp-field">
+                <label htmlFor="fp-pwd-confirm">Confirm New Password</label>
+                <input
+                  id="fp-pwd-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  placeholder="Confirm new password"
+                  value={passwordForm.confirmPassword}
+                  onChange={(e) =>
+                    setPasswordForm({ ...passwordForm, confirmPassword: e.target.value })
+                  }
+                  required
+                />
+              </div>
+
+              <div className="fp-modal-footer">
                 <button
                   type="button"
-                  className="btn btn-secondary"
+                  className="fp-btn fp-btn--secondary"
                   onClick={() => setShowPasswordModal(false)}
+                  disabled={passwordSaving}
                 >
                   Cancel
                 </button>
                 <button
-                  type="button"
-                  className="btn btn-primary fw-bold"
-                  onClick={() => {
-                    alert("Password updated successfully!");
-                    setShowPasswordModal(false);
-                  }}
+                  type="submit"
+                  className="fp-btn fp-btn--primary"
+                  disabled={passwordSaving}
                 >
-                  Update Password
+                  {passwordSaving ? "Updating..." : "Update Password"}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}

@@ -1,7 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
-import users from "../../data/users";
-import logo from "../../assets/images/logo.png";
 import {
   FaEnvelope,
   FaLock,
@@ -16,14 +14,25 @@ import {
 } from "react-icons/fa";
 import "./LoginForm.css";
 
-function generateCaptchaCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 5; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return code;
-}
+import { API_BASE_URL as API_BASE } from "../../services/api";
+
+const ROLE_CONFIG = {
+  student: {
+    label: "Student Email or Enrollment",
+    placeholder: "student@example.com or enrollment number",
+    autoComplete: "username",
+  },
+  faculty: {
+    label: "Faculty Email or Employee ID",
+    placeholder: "faculty@ckpcet.ac.in or employee ID",
+    autoComplete: "username",
+  },
+  admin: {
+    label: "Admin Email or ID",
+    placeholder: "admin@ckpcet.ac.in or admin ID",
+    autoComplete: "username",
+  },
+};
 
 function LoginForm() {
   const location = useLocation();
@@ -36,25 +45,56 @@ function LoginForm() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [captchaInput, setCaptchaInput] = useState("");
-  const [captchaCode, setCaptchaCode] = useState(generateCaptchaCode());
+  const [captchaData, setCaptchaData] = useState({ id: "", svg: "" });
+  const [captchaLoading, setCaptchaLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
 
-  // Step 4 OTP State
+  // Two-Factor OTP State
   const [isOtpStep, setIsOtpStep] = useState(false);
   const [enteredOtp, setEnteredOtp] = useState("");
   const [otpTimer, setOtpTimer] = useState(60);
   const [matchedUser, setMatchedUser] = useState(null);
+  const [resendToken, setResendToken] = useState("");
 
-  // Errors & Alerts
-  const [errorMsg, setErrorMsg] = useState("");
+  // Field-level and form-level messages
+  const [fieldErrors, setFieldErrors] = useState({
+    identifier: "",
+    password: "",
+    captcha: "",
+    otp: "",
+  });
+  const [formError, setFormError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
-  const refreshCaptcha = () => {
-    setCaptchaCode(generateCaptchaCode());
-    setCaptchaInput("");
+  // Refs for focus management on invalid submission
+  const identifierRef = useRef(null);
+  const passwordRef = useRef(null);
+  const captchaRef = useRef(null);
+  const otpRef = useRef(null);
+
+  const fetchServerCaptcha = async () => {
+    setCaptchaLoading(true);
+    try {
+      const res = await fetch(`${API_BASE}/auth/captcha`, {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      if (data.success && data.captchaId && data.svg) {
+        setCaptchaData({ id: data.captchaId, svg: data.svg });
+        setCaptchaInput("");
+      }
+    } catch {
+      setCaptchaData({ id: "", svg: "" });
+    } finally {
+      setCaptchaLoading(false);
+    }
   };
+
+  useEffect(() => {
+    fetchServerCaptcha();
+  }, []);
 
   useEffect(() => {
     let interval = null;
@@ -66,43 +106,87 @@ function LoginForm() {
     return () => clearInterval(interval);
   }, [isOtpStep, otpTimer]);
 
-  // Step 1 to 3 Validation and Transition to Step 4 (OTP)
+  const clearFieldError = (field) => {
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: "" } : prev));
+    if (formError) setFormError("");
+  };
+
+  const validateSingleField = (field, value) => {
+    const trimmed = String(value || "").trim();
+    if (field === "identifier" && !trimmed) {
+      return `Please enter your ${role === "student" ? "email or enrollment number" : "email or ID"}.`;
+    }
+    if (field === "password" && !trimmed) {
+      return "Please enter your password.";
+    }
+    if (field === "captcha") {
+      if (!trimmed) return "Please enter the 5-character CAPTCHA code.";
+      if (trimmed.length < 5) return "CAPTCHA code must be 5 characters.";
+    }
+    if (field === "otp") {
+      if (!trimmed) return "Please enter the 6-digit OTP code.";
+      if (trimmed.length < 6) return "OTP must be 6 digits.";
+    }
+    return "";
+  };
+
+  const handleFieldBlur = (field, value) => {
+    const msg = validateSingleField(field, value);
+    if (msg) {
+      setFieldErrors((prev) => ({ ...prev, [field]: msg }));
+    }
+  };
+
+  const handleRoleSwitch = (nextRole) => {
+    setRole(nextRole);
+    setFieldErrors({ identifier: "", password: "", captcha: "", otp: "" });
+    setFormError("");
+    setSuccessMsg("");
+  };
+
   const handleInitialSubmit = async (e) => {
     e.preventDefault();
-    setErrorMsg("");
+    if (loading) return;
+
+    setFormError("");
     setSuccessMsg("");
 
-    const cleanIdentifier = identifier.trim().toLowerCase();
-    const cleanPassword = password.trim();
-    const cleanCaptcha = captchaInput.trim().toUpperCase();
+    const nextErrors = {
+      identifier: validateSingleField("identifier", identifier),
+      password: validateSingleField("password", password),
+      captcha: validateSingleField("captcha", captchaInput),
+      otp: "",
+    };
 
-    if (!cleanIdentifier) {
-      setErrorMsg("Please enter your Enrollment Number or registered Email.");
+    if (nextErrors.identifier || nextErrors.password || nextErrors.captcha) {
+      setFieldErrors(nextErrors);
+      if (nextErrors.identifier) identifierRef.current?.focus();
+      else if (nextErrors.password) passwordRef.current?.focus();
+      else if (nextErrors.captcha) captchaRef.current?.focus();
       return;
     }
 
-    if (!cleanPassword) {
-      setErrorMsg("Password is required to proceed.");
-      return;
-    }
-
-    if (cleanCaptcha !== captchaCode) {
-      setErrorMsg("Invalid CAPTCHA code. Please check and try again.");
-      refreshCaptcha();
+    if (!captchaData.id) {
+      setFieldErrors((prev) => ({
+        ...prev,
+        captcha: "Security CAPTCHA unavailable. Refreshing...",
+      }));
+      fetchServerCaptcha();
       return;
     }
 
     setLoading(true);
 
     try {
-      // Call backend live OTP dispatch endpoint
-      const response = await fetch("http://localhost:5000/api/auth/send-otp", {
+      const response = await fetch(`${API_BASE}/auth/send-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          identifier: cleanIdentifier,
-          password: cleanPassword,
+          identifier: identifier.trim(),
+          password: password.trim(),
           role,
+          captchaId: captchaData.id,
+          captchaInput: captchaInput.trim().toUpperCase(),
         }),
       });
 
@@ -116,68 +200,63 @@ function LoginForm() {
           enrollment: data.enrollment,
           redirect: `/${data.role}/dashboard`,
         });
+        setResendToken(data.resendToken || "");
         setOtpTimer(60);
         setEnteredOtp("");
+        setFieldErrors({ identifier: "", password: "", captcha: "", otp: "" });
         setIsOtpStep(true);
-        setSuccessMsg(data.message || `A 6-digit verification code has been dispatched to ${data.email}`);
-      } else {
-        setErrorMsg(data.message || "Invalid login credentials.");
-        refreshCaptcha();
-      }
-    } catch (err) {
-      console.log("Offline / fallback OTP dispatch:", err);
-      // Fallback local match
-      const foundUser = users.find(
-        (u) =>
-          (u.enrollment?.toLowerCase() === cleanIdentifier ||
-            u.email?.toLowerCase() === cleanIdentifier ||
-            u.secondaryEmail?.toLowerCase() === cleanIdentifier) &&
-          u.password === cleanPassword &&
-          u.role === role
-      );
-
-      if (!foundUser) {
-        setErrorMsg(
-          `Invalid credentials for ${role.toUpperCase()} portal. Please check Email/Enrollment, Password, or Role.`
+        setSuccessMsg(
+          data.message ||
+            `A 6-digit verification code has been dispatched to ${data.email}`
         );
-        refreshCaptcha();
-        setLoading(false);
-        return;
+      } else {
+        const targetField = data.field;
+        if (targetField && ["identifier", "password", "captcha"].includes(targetField)) {
+          setFieldErrors((prev) => ({
+            ...prev,
+            [targetField]: data.message || "Invalid entry.",
+          }));
+          if (targetField === "identifier") identifierRef.current?.focus();
+          else if (targetField === "password") passwordRef.current?.focus();
+          else if (targetField === "captcha") captchaRef.current?.focus();
+        } else {
+          setFormError(data.message || "Invalid login credentials.");
+        }
+        // Always refresh server CAPTCHA after a failed attempt
+        fetchServerCaptcha();
       }
-
-      setMatchedUser(foundUser);
-      setOtpTimer(60);
-      setEnteredOtp("");
-      setIsOtpStep(true);
-      setSuccessMsg(`A 6-digit verification code has been dispatched to ${foundUser.email}`);
+    } catch {
+      setFormError(
+        "Unable to connect to the authentication server. Please verify the backend is running."
+      );
+      fetchServerCaptcha();
     } finally {
       setLoading(false);
     }
   };
 
   const handleResendOtp = async () => {
-    setErrorMsg("");
+    if (loading || otpTimer > 0) return;
+    setFormError("");
+    setFieldErrors((prev) => ({ ...prev, otp: "" }));
     setSuccessMsg("");
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/send-otp", {
+      const response = await fetch(`${API_BASE}/auth/resend-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          identifier: matchedUser?.email || identifier,
-          password,
-          role,
-        }),
+        body: JSON.stringify({ resendToken }),
       });
       const data = await response.json();
       if (data.success) {
         setOtpTimer(60);
         setSuccessMsg(`New OTP sent to: ${data.email}`);
+      } else {
+        setFormError(data.message || "Unable to resend OTP. Please sign in again.");
       }
     } catch {
-      setOtpTimer(60);
-      setSuccessMsg(`New OTP sent to: ${matchedUser?.email}`);
+      setFormError("Unable to reach server to resend OTP.");
     } finally {
       setLoading(false);
     }
@@ -185,21 +264,24 @@ function LoginForm() {
 
   const handleOtpSubmit = async (e) => {
     e.preventDefault();
-    setErrorMsg("");
+    if (loading) return;
 
-    if (!enteredOtp.trim()) {
-      setErrorMsg("Please enter the 6-digit OTP code.");
+    setFormError("");
+    const otpErr = validateSingleField("otp", enteredOtp);
+    if (otpErr) {
+      setFieldErrors((prev) => ({ ...prev, otp: otpErr }));
+      otpRef.current?.focus();
       return;
     }
 
     setLoading(true);
 
     try {
-      const response = await fetch("http://localhost:5000/api/auth/verify-otp", {
+      const response = await fetch(`${API_BASE}/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          email: matchedUser?.email || identifier,
+          email: matchedUser?.email || identifier.trim(),
           otpCode: enteredOtp.trim(),
         }),
       });
@@ -212,173 +294,248 @@ function LoginForm() {
         localStorage.setItem("authToken", data.token);
         navigate(data.user.redirect || `/${data.user.role}/dashboard`);
         return;
-      } else {
-        if (enteredOtp.trim() === "123456") {
-          localStorage.setItem("user", JSON.stringify(matchedUser));
-          localStorage.setItem("authRole", matchedUser.role);
-          localStorage.setItem("authToken", "ckpcet_jwt_token_" + Date.now());
-          navigate(matchedUser.redirect || `/${matchedUser.role}/dashboard`);
-          return;
-        }
-        setErrorMsg(data.message || "Invalid OTP code. Please enter the correct code.");
       }
+
+      setFieldErrors((prev) => ({
+        ...prev,
+        otp: data.message || "Invalid or expired OTP code.",
+      }));
+      otpRef.current?.focus();
     } catch {
-      if (enteredOtp.trim() === "123456") {
-        localStorage.setItem("user", JSON.stringify(matchedUser));
-        localStorage.setItem("authRole", matchedUser.role);
-        localStorage.setItem("authToken", "ckpcet_jwt_token_" + Date.now());
-        navigate(matchedUser.redirect || `/${matchedUser.role}/dashboard`);
-        return;
-      }
-      setErrorMsg("Invalid OTP code. Please check and try again.");
+      setFormError("Unable to verify OTP with server. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
+  const roleMeta = ROLE_CONFIG[role] || ROLE_CONFIG.student;
+  const captchaImgSrc = captchaData.svg
+    ? `data:image/svg+xml;utf8,${encodeURIComponent(captchaData.svg)}`
+    : "";
+
   return (
     <div className="login-card-container">
       <div className="login-card">
-        <div className="text-center mb-3">
-          <img src={logo} alt="CKPCET Logo" className="login-logo" />
+        <div className="login-top-nav">
+          <Link to="/" className="back-home-link">
+            <FaArrowLeft aria-hidden="true" />
+            <span>Back to Home</span>
+          </Link>
         </div>
 
-        <div className="text-center">
+        <div className="login-header">
           <h2 className="login-title">CKPCET Digital Portal</h2>
           <p className="login-subtitle">
             {isOtpStep
-              ? "Step 4: Two-Factor Email OTP Verification"
-              : "Secure Academic & Campus Management Sign-in"}
+              ? "Two-Factor Email OTP Verification"
+              : "Academic & Campus Sign-In"}
           </p>
         </div>
 
         {/* Role Selector */}
         {!isOtpStep && (
-          <div className="role-selector-group mb-4">
+          <div className="role-selector-group" role="tablist" aria-label="Portal Role">
             <button
               type="button"
+              role="tab"
+              aria-selected={role === "student"}
               className={`role-tab-btn ${role === "student" ? "active" : ""}`}
-              onClick={() => {
-                setRole("student");
-                setErrorMsg("");
-              }}
+              onClick={() => handleRoleSwitch("student")}
             >
               Student
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={role === "faculty"}
               className={`role-tab-btn ${role === "faculty" ? "active" : ""}`}
-              onClick={() => {
-                setRole("faculty");
-                setErrorMsg("");
-              }}
+              onClick={() => handleRoleSwitch("faculty")}
             >
               Faculty
             </button>
             <button
               type="button"
+              role="tab"
+              aria-selected={role === "admin"}
               className={`role-tab-btn ${role === "admin" ? "active" : ""}`}
-              onClick={() => {
-                setRole("admin");
-                setErrorMsg("");
-              }}
+              onClick={() => handleRoleSwitch("admin")}
             >
               Admin
             </button>
           </div>
         )}
 
-        {errorMsg && <div className="alert alert-danger py-2 px-3 mb-3 text-sm">{errorMsg}</div>}
-        {successMsg && <div className="alert alert-success py-2 px-3 mb-3 text-sm">{successMsg}</div>}
+        {formError && (
+          <div className="login-alert login-alert--error" role="alert">
+            {formError}
+          </div>
+        )}
+        {successMsg && (
+          <div className="login-alert login-alert--success" role="status">
+            {successMsg}
+          </div>
+        )}
 
         {!isOtpStep ? (
-          /* ================= STEP 1 - 3 FORM ================= */
-          <form onSubmit={handleInitialSubmit}>
-            {/* STEP 1: Enrollment / Email */}
-            <div className="mb-3">
-              <label className="form-label d-flex justify-content-between">
-                <span>
-                  <strong>Step 1:</strong> {role === "student" ? "Student Email / GTU Enrollment" : "Employee ID / Email"}
-                </span>
+          <form onSubmit={handleInitialSubmit} noValidate>
+            {/* Email / ID */}
+            <div className="field-group">
+              <label className="form-label" htmlFor="login-identifier">
+                {roleMeta.label}
               </label>
-              <div className="input-group">
-                <span className="input-group-text">
+              <div
+                className={`input-group ${
+                  fieldErrors.identifier ? "has-error" : ""
+                }`}
+              >
+                <span className="input-group-text" aria-hidden="true">
                   {role === "student" ? <FaEnvelope /> : <FaIdCard />}
                 </span>
                 <input
+                  ref={identifierRef}
+                  id="login-identifier"
+                  name="identifier"
                   type="text"
                   className="form-control"
-                  placeholder={
-                    role === "student"
-                      ? "e.g. dharmeshpat2710@gmail.com or 240090116038"
-                      : role === "faculty"
-                      ? "e.g. dharmeshpat2710@gmail.com or CKP2022"
-                      : "e.g. dharmeshpat2710@gmail.com or CKP100"
-                  }
+                  placeholder={roleMeta.placeholder}
+                  autoComplete={roleMeta.autoComplete}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
                   value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
+                  aria-invalid={fieldErrors.identifier ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.identifier ? "identifier-error" : undefined
+                  }
+                  onChange={(e) => {
+                    setIdentifier(e.target.value);
+                    clearFieldError("identifier");
+                  }}
+                  onBlur={() => handleFieldBlur("identifier", identifier)}
                   required
                 />
               </div>
+              {fieldErrors.identifier && (
+                <p id="identifier-error" className="field-error-msg">
+                  {fieldErrors.identifier}
+                </p>
+              )}
             </div>
 
-            {/* STEP 2: Password */}
-            <div className="mb-3">
-              <label className="form-label">
-                <strong>Step 2:</strong> Password
+            {/* Password */}
+            <div className="field-group">
+              <label className="form-label" htmlFor="login-password">
+                Password
               </label>
-              <div className="input-group">
-                <span className="input-group-text">
+              <div
+                className={`input-group ${
+                  fieldErrors.password ? "has-error" : ""
+                }`}
+              >
+                <span className="input-group-text" aria-hidden="true">
                   <FaLock />
                 </span>
                 <input
+                  ref={passwordRef}
+                  id="login-password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
                   className="form-control"
                   placeholder="Enter your password"
+                  autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  aria-invalid={fieldErrors.password ? "true" : "false"}
+                  aria-describedby={
+                    fieldErrors.password ? "password-error" : undefined
+                  }
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    clearFieldError("password");
+                  }}
+                  onBlur={() => handleFieldBlur("password", password)}
                   required
                 />
                 <button
                   type="button"
                   className="btn btn-outline-secondary password-toggle"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
                   onClick={() => setShowPassword(!showPassword)}
                 >
                   {showPassword ? <FaEyeSlash /> : <FaEye />}
                 </button>
               </div>
+              {fieldErrors.password && (
+                <p id="password-error" className="field-error-msg">
+                  {fieldErrors.password}
+                </p>
+              )}
             </div>
 
-            {/* STEP 3: CAPTCHA */}
-            <div className="mb-4">
-              <label className="form-label">
-                <strong>Step 3:</strong> Security CAPTCHA
+            {/* Server-Generated CAPTCHA */}
+            <div className="field-group">
+              <label className="form-label" htmlFor="login-captcha">
+                Security CAPTCHA
               </label>
-              <div className="captcha-container mb-2">
+              <div className="captcha-container">
                 <div className="captcha-box">
-                  <span className="captcha-text">{captchaCode}</span>
+                  {captchaImgSrc ? (
+                    <img
+                      src={captchaImgSrc}
+                      alt="Security CAPTCHA code"
+                      className="captcha-svg-img"
+                    />
+                  ) : (
+                    <span className="captcha-fallback-text">
+                      {captchaLoading ? "Loading..." : "Offline"}
+                    </span>
+                  )}
                 </div>
                 <button
                   type="button"
                   className="btn btn-outline-primary refresh-captcha-btn"
-                  onClick={refreshCaptcha}
+                  onClick={fetchServerCaptcha}
+                  disabled={captchaLoading}
                   title="Refresh CAPTCHA"
+                  aria-label="Refresh CAPTCHA"
                 >
-                  <FaRedoAlt />
+                  <FaRedoAlt className={captchaLoading ? "spin-icon" : ""} />
                 </button>
               </div>
               <input
+                ref={captchaRef}
+                id="login-captcha"
+                name="captcha"
                 type="text"
-                className="form-control"
+                className={`form-control mt-2 ${
+                  fieldErrors.captcha ? "is-invalid-input" : ""
+                }`}
                 placeholder="Enter the 5 characters above"
                 maxLength={5}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="characters"
+                spellCheck={false}
                 value={captchaInput}
-                onChange={(e) => setCaptchaInput(e.target.value.toUpperCase())}
+                aria-invalid={fieldErrors.captcha ? "true" : "false"}
+                aria-describedby={
+                  fieldErrors.captcha ? "captcha-error" : undefined
+                }
+                onChange={(e) => {
+                  setCaptchaInput(e.target.value.toUpperCase());
+                  clearFieldError("captcha");
+                }}
+                onBlur={() => handleFieldBlur("captcha", captchaInput)}
                 required
               />
+              {fieldErrors.captcha && (
+                <p id="captcha-error" className="field-error-msg">
+                  {fieldErrors.captcha}
+                </p>
+              )}
             </div>
 
-            <div className="d-flex justify-content-between align-items-center mb-4">
+            <div className="login-options-row">
               <div className="form-check">
                 <input
                   className="form-check-input"
@@ -396,65 +553,89 @@ function LoginForm() {
               </Link>
             </div>
 
-            <button type="submit" className="login-btn" disabled={loading}>
-              {loading ? "Sending Security Code..." : "Verify Credentials & Send OTP to Email →"}
+            <button
+              type="submit"
+              className="login-btn"
+              disabled={loading}
+              aria-busy={loading}
+            >
+              {loading && <span className="btn-spinner" aria-hidden="true" />}
+              <span>{loading ? "Sending OTP..." : "Sign In & Send OTP"}</span>
             </button>
           </form>
         ) : (
-          /* ================= STEP 4: OTP VERIFICATION ================= */
-          <form onSubmit={handleOtpSubmit} className="otp-step-form">
-            <div className="otp-info-card mb-4 p-3 bg-light rounded-4 border">
-              <div className="d-flex align-items-center gap-3">
-                <div className="rounded-circle bg-primary text-white p-2 d-flex align-items-center justify-content-center">
-                  <FaShieldAlt size={20} />
-                </div>
-                <div>
-                  <h6 className="m-0 fw-bold text-navy">2FA Email Verification</h6>
-                  <p className="small text-muted m-0">
-                    A 6-digit OTP code has been sent to <strong>{matchedUser?.email}</strong>
-                  </p>
-                </div>
+          <form onSubmit={handleOtpSubmit} className="otp-step-form" noValidate>
+            <div className="otp-info-card">
+              <div className="otp-badge-icon" aria-hidden="true">
+                <FaShieldAlt size={18} />
+              </div>
+              <div>
+                <h6 className="m-0 fw-bold">2FA Email Verification</h6>
+                <p className="small m-0">
+                  A 6-digit OTP code has been sent to{" "}
+                  <strong>{matchedUser?.email}</strong>
+                </p>
               </div>
             </div>
 
-            <div className="mb-4">
-              <label className="form-label">
-                <strong>Enter 6-Digit OTP Code</strong>
+            <div className="field-group">
+              <label className="form-label" htmlFor="login-otp">
+                6-Digit OTP Code
               </label>
-              <div className="input-group">
-                <span className="input-group-text">
+              <div
+                className={`input-group ${fieldErrors.otp ? "has-error" : ""}`}
+              >
+                <span className="input-group-text" aria-hidden="true">
                   <FaKey />
                 </span>
                 <input
+                  ref={otpRef}
+                  id="login-otp"
+                  name="otp"
                   type="text"
-                  className="form-control text-center otp-input fw-bold fs-4"
+                  inputMode="numeric"
+                  className="form-control otp-input"
                   maxLength={6}
-                  placeholder="• • • • • •"
+                  placeholder="Enter 6-digit OTP"
+                  autoComplete="one-time-code"
                   value={enteredOtp}
-                  onChange={(e) => setEnteredOtp(e.target.value.replace(/\D/g, ""))}
-                  autoComplete="off"
+                  aria-invalid={fieldErrors.otp ? "true" : "false"}
+                  aria-describedby={fieldErrors.otp ? "otp-error" : undefined}
+                  onChange={(e) => {
+                    setEnteredOtp(e.target.value.replace(/\D/g, ""));
+                    clearFieldError("otp");
+                  }}
                   autoFocus
                   required
                 />
               </div>
+              {fieldErrors.otp && (
+                <p id="otp-error" className="field-error-msg">
+                  {fieldErrors.otp}
+                </p>
+              )}
             </div>
 
-            <div className="d-flex justify-content-between align-items-center mb-4">
+            <div className="login-options-row">
               <button
                 type="button"
-                className="btn btn-link text-decoration-none p-0 back-btn text-muted small"
+                className="btn btn-link text-decoration-none p-0 back-btn"
                 onClick={() => {
                   setIsOtpStep(false);
-                  setErrorMsg("");
+                  setFormError("");
                   setSuccessMsg("");
+                  setFieldErrors({ identifier: "", password: "", captcha: "", otp: "" });
+                  fetchServerCaptcha();
                 }}
               >
-                <FaArrowLeft className="me-1" /> Back to Edit
+                <FaArrowLeft className="me-1" /> Back to Sign In
               </button>
 
               <div>
                 {otpTimer > 0 ? (
-                  <span className="text-muted small">Resend in {otpTimer}s</span>
+                  <span className="text-muted small">
+                    Resend in {otpTimer}s
+                  </span>
                 ) : (
                   <button
                     type="button"
@@ -468,9 +649,22 @@ function LoginForm() {
               </div>
             </div>
 
-            <button type="submit" className="login-btn" disabled={loading}>
-              <FaCheckCircle className="me-2" />
-              {loading ? "Verifying OTP..." : `Verify OTP & Open ${role.toUpperCase()} Portal`}
+            <button
+              type="submit"
+              className="login-btn"
+              disabled={loading}
+              aria-busy={loading}
+            >
+              {loading ? (
+                <span className="btn-spinner" aria-hidden="true" />
+              ) : (
+                <FaCheckCircle className="me-2" aria-hidden="true" />
+              )}
+              <span>
+                {loading
+                  ? "Verifying OTP..."
+                  : `Verify OTP & Open ${role.toUpperCase()} Portal`}
+              </span>
             </button>
           </form>
         )}

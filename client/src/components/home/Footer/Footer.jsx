@@ -42,7 +42,7 @@ function Footer() {
 
 <p>
 
-AI-Powered Digital Campus Portal
+Affiliated to Gujarat Technological University (GTU) · Approved by AICTE
 
 </p>
 

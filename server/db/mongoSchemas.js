@@ -9,13 +9,25 @@ export const NoticeSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: ["Department", "Examination", "Placement", "Events", "Academic", "General"],
+      default: "General",
     },
     department: { type: String, default: "General Administration" },
     date: { type: String, required: true },
     priority: { type: String, enum: ["High", "Medium", "Low"], default: "Medium" },
-    target: { type: String, enum: ["all", "student", "faculty"], default: "all" },
+    audience: {
+      type: String,
+      enum: ["Students", "Faculty", "All", "Final Year"],
+      default: "All",
+    },
+    target: {
+      type: String,
+      enum: ["Students", "Faculty", "All", "Final Year", "all", "student", "faculty"],
+      default: "All",
+    },
     isUrgent: { type: Boolean, default: false },
+    isArchived: { type: Boolean, default: false },
+    archivedAt: { type: Date, default: null },
+    archivedBy: { type: String, default: "" },
     description: { type: String, required: true },
     tags: [{ type: String }],
     attachments: [
