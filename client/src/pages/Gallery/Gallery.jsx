@@ -5,7 +5,7 @@ import { X, ZoomIn, Eye, Sparkles, ArrowLeft, Home, ChevronRight } from "lucide-
 
 import campus from "../../assets/images/gallery/campus1.webp";
 import seminar from "../../assets/images/gallery/seminar.jpg";
-import lab from "../../assets/images/gallery/lab.jpg";
+import lab from "../../assets/images/gallery/Lab.jpg";
 import library from "../../assets/images/gallery/library.jpg";
 import cricket from "../../assets/images/gallery/cricket.jpg";
 import badminton from "../../assets/images/gallery/badminton.jpg";
