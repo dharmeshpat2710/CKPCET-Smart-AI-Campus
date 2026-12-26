@@ -50,7 +50,49 @@ const createTransporter = async () => {
   }
 };
 
-async function dispatchMailFast({ from, to, subject, text, html }) {
+async function dispatchMailFast({ from, to, subject, text, html, replyTo }) {
+  // 1. Brevo HTTP API over port 443 (works on Render Free tier, sends to any recipient)
+  const brevoKey = String(process.env.BREVO_API_KEY || "").trim();
+  if (brevoKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const senderEmail =
+        String(process.env.BREVO_SENDER_EMAIL || process.env.SMTP_USER || "").trim();
+      const senderName =
+        String(process.env.BREVO_SENDER_NAME || "CKPCET Smart Portal").trim();
+      if (senderEmail) {
+        const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: {
+            "api-key": brevoKey,
+            "Content-Type": "application/json",
+            accept: "application/json",
+          },
+          body: JSON.stringify({
+            sender: { name: senderName, email: senderEmail },
+            to: [{ email: to }],
+            ...(replyTo ? { replyTo: { email: replyTo } } : {}),
+            subject,
+            textContent: text,
+            htmlContent: html,
+          }),
+          signal: controller.signal,
+        });
+        const payload = await res.json().catch(() => ({}));
+        if (res.ok && payload?.messageId) {
+          return { messageId: payload.messageId, via: "brevo-https" };
+        }
+        console.warn("Brevo dispatch warning, trying next mailer:", payload?.message || res.status);
+      }
+    } catch (err) {
+      console.warn("Brevo HTTPS error, trying next mailer:", err.message);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 2. Resend HTTP API over port 443
   const resendKey = String(process.env.RESEND_API_KEY || "").trim();
   if (resendKey) {
     const controller = new AbortController();
@@ -90,19 +132,19 @@ async function dispatchMailFast({ from, to, subject, text, html }) {
   if (!activeTransporter) {
     throw new Error("Mailer not initialized");
   }
-  const info = await activeTransporter.sendMail({ from, to, subject, text, html });
+  const info = await activeTransporter.sendMail({
+    from,
+    to,
+    ...(replyTo ? { replyTo } : {}),
+    subject,
+    text,
+    html,
+  });
   return { messageId: info.messageId, via: "smtp" };
 }
 
 export const sendContactNotificationEmail = async (inquiry) => {
   try {
-    const activeTransporter = await createTransporter();
-
-    if (!activeTransporter) {
-      console.warn("No mail transporter available.");
-      return { success: false, message: "Mailer not initialized" };
-    }
-
     const receiverEmail = process.env.RECEIVER_EMAIL || "dharmeshpat2710@gmail.com";
     const senderEmail = process.env.SMTP_USER
       ? `"CKPCET Admissions Desk" <${process.env.SMTP_USER}>`
@@ -202,7 +244,7 @@ export const sendContactNotificationEmail = async (inquiry) => {
       html: htmlContent,
     };
 
-    const info = await activeTransporter.sendMail(mailOptions);
+    const info = await dispatchMailFast(mailOptions);
     return { success: true, messageId: info.messageId, deliveredTo: receiverEmail };
   } catch (error) {
     console.error("Error sending notification email:", error);
@@ -404,13 +446,6 @@ export const sendFeeReminderEmail = async ({
       };
     }
 
-    const activeTransporter = await createTransporter();
-
-    if (!activeTransporter) {
-      console.warn("No mail transporter available.");
-      return { success: false, message: "Email service is not configured or unavailable." };
-    }
-
     const feePortalUrl = `${String(process.env.CLIENT_URL || "http://localhost:5173").replace(/\/+$/, "")}/student/fees`;
     const safeFeePortalUrl = escapeEmailHtml(feePortalUrl);
 
@@ -535,7 +570,7 @@ export const sendFeeReminderEmail = async ({
       html: htmlContent,
     };
 
-    const info = await activeTransporter.sendMail(mailOptions);
+    const info = await dispatchMailFast(mailOptions);
     console.log(`Fee Reminder Email dispatched to ${recipient} for student ${cleanSubjectName} (${cleanSubjectEnr})`);
     return { success: true, messageId: info.messageId, deliveredTo: recipient };
   } catch (error) {
@@ -546,11 +581,6 @@ export const sendFeeReminderEmail = async ({
 
 export const sendEmailChangeOtpEmail = async ({ email, name, otpCode, enrollment }) => {
   try {
-    const activeTransporter = await createTransporter();
-    if (!activeTransporter) {
-      return { success: false, message: "Mailer not initialized" };
-    }
-
     const senderEmail = process.env.SMTP_USER
       ? `"CKPCET Student Portal" <${process.env.SMTP_USER}>`
       : '"CKPCET Student Portal" <auth@ckpcet.ac.in>';
@@ -588,7 +618,7 @@ export const sendEmailChangeOtpEmail = async ({ email, name, otpCode, enrollment
     </html>
     `;
 
-    const info = await activeTransporter.sendMail({
+    const info = await dispatchMailFast({
       from: senderEmail,
       to: email,
       subject: `[CKPCET] Verify New Student Email (${otpCode})`,
