@@ -1,4 +1,6 @@
+import { useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
+import { API_BASE_URL } from "./services/api";
 
 // Layouts
 import MainLayout from "./layouts/MainLayout";
@@ -69,6 +71,11 @@ import UpdatesListPage from "./pages/News/UpdatesListPage";
 import Gallery from "./pages/Gallery/Gallery";
 
 function App() {
+  // Pre-warm backend immediately on initial site visit to reduce Render cold-start wait
+  useEffect(() => {
+    fetch(`${API_BASE_URL}/health`).catch(() => {});
+  }, []);
+
   return (
     <Routes>
       {/* ================= PUBLIC WEBSITE ================= */}

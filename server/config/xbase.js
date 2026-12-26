@@ -27,9 +27,13 @@ class XBaseQueryEngine {
     console.log("🌲 XML Engine:        BaseX (port 8984/1984)");
     console.log("=======================================================");
 
-    await this.connectPostgres();
-    await this.connectMongo();
-    await this.checkBaseX();
+    await Promise.all([
+      this.connectPostgres(),
+      this.connectMongo(),
+      process.env.NODE_ENV === "production" && !process.env.BASEX_HOST
+        ? Promise.resolve(false)
+        : this.checkBaseX(),
+    ]);
 
     return {
       postgres: this.isPostgresConnected,
@@ -172,19 +176,21 @@ class XBaseQueryEngine {
           "fee_accounts",
           "fee_transactions"
         ];
-        for (const t of syncTables) {
-          try {
-            const maxRes = await this.sql(`SELECT COALESCE(MAX(id), 0) AS max_id FROM ${t};`);
-            const maxId = parseInt(maxRes.rows[0]?.max_id || 0);
-            const seqRes = await this.sql(`SELECT pg_get_serial_sequence('${t}', 'id') AS seq;`);
-            const seqName = seqRes.rows[0]?.seq;
-            if (seqName) {
-              await this.sql(`SELECT setval('${seqName}', ${Math.max(maxId, 1)});`);
+        await Promise.all(
+          syncTables.map(async (t) => {
+            try {
+              const maxRes = await this.sql(`SELECT COALESCE(MAX(id), 0) AS max_id FROM ${t};`);
+              const maxId = parseInt(maxRes.rows[0]?.max_id || 0);
+              const seqRes = await this.sql(`SELECT pg_get_serial_sequence('${t}', 'id') AS seq;`);
+              const seqName = seqRes.rows[0]?.seq;
+              if (seqName) {
+                await this.sql(`SELECT setval('${seqName}', ${Math.max(maxId, 1)});`);
+              }
+            } catch {
+              // Sequence sync error ignored
             }
-          } catch (seqErr) {
-            // Sequence sync error ignored
-          }
-        }
+          })
+        );
 
         // Ensure cascading foreign keys on attendance_records
         await this.sql(`
