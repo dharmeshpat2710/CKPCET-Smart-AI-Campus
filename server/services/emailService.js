@@ -3,20 +3,30 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
+let cachedSmtpTransporter = null;
+
 const createTransporter = async () => {
   dotenv.config();
 
   if (process.env.SMTP_USER && process.env.SMTP_PASS && process.env.SMTP_PASS.trim() !== "") {
-    console.log(`📡 Connecting to live Gmail SMTP as: ${process.env.SMTP_USER}`);
-    return nodemailer.createTransport({
-      host: process.env.SMTP_HOST || "smtp.gmail.com",
-      port: parseInt(process.env.SMTP_PORT || "465"),
-      secure: true,
-      auth: {
-        user: process.env.SMTP_USER.trim(),
-        pass: process.env.SMTP_PASS.replace(/\s+/g, ""),
-      },
-    });
+    if (!cachedSmtpTransporter) {
+      console.log(`📡 Initializing pooled SMTP transporter as: ${process.env.SMTP_USER}`);
+      cachedSmtpTransporter = nodemailer.createTransport({
+        pool: true,
+        maxConnections: 3,
+        host: process.env.SMTP_HOST || "smtp.gmail.com",
+        port: parseInt(process.env.SMTP_PORT || "465", 10),
+        secure: parseInt(process.env.SMTP_PORT || "465", 10) === 465,
+        connectionTimeout: 5000,
+        greetingTimeout: 5000,
+        socketTimeout: 8000,
+        auth: {
+          user: process.env.SMTP_USER.trim(),
+          pass: process.env.SMTP_PASS.replace(/\s+/g, ""),
+        },
+      });
+    }
+    return cachedSmtpTransporter;
   }
 
   console.log("ℹ️ No Gmail App Password in .env yet. Using test mailer with preview link.");
@@ -26,6 +36,9 @@ const createTransporter = async () => {
       host: "smtp.ethereal.email",
       port: 587,
       secure: false,
+      connectionTimeout: 5000,
+      greetingTimeout: 5000,
+      socketTimeout: 8000,
       auth: {
         user: testAccount.user,
         pass: testAccount.pass,
@@ -36,6 +49,50 @@ const createTransporter = async () => {
     return null;
   }
 };
+
+async function dispatchMailFast({ from, to, subject, text, html }) {
+  const resendKey = String(process.env.RESEND_API_KEY || "").trim();
+  if (resendKey) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+    try {
+      const resendFrom =
+        String(process.env.RESEND_FROM || "").trim() ||
+        "CKPCET Portal <onboarding@resend.dev>";
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: resendFrom,
+          to: [to],
+          subject,
+          text,
+          html,
+        }),
+        signal: controller.signal,
+      });
+      const payload = await res.json().catch(() => ({}));
+      if (res.ok && payload?.id) {
+        return { messageId: payload.id, via: "resend-https" };
+      }
+      console.warn("Resend dispatch warning, falling back to SMTP:", payload?.message || res.status);
+    } catch (err) {
+      console.warn("Resend HTTPS error, falling back to SMTP:", err.message);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  const activeTransporter = await createTransporter();
+  if (!activeTransporter) {
+    throw new Error("Mailer not initialized");
+  }
+  const info = await activeTransporter.sendMail({ from, to, subject, text, html });
+  return { messageId: info.messageId, via: "smtp" };
+}
 
 export const sendContactNotificationEmail = async (inquiry) => {
   try {
@@ -155,12 +212,6 @@ export const sendContactNotificationEmail = async (inquiry) => {
 
 export const sendLoginOtpEmail = async ({ email, name, otpCode, role, enrollment }) => {
   try {
-    const activeTransporter = await createTransporter();
-
-    if (!activeTransporter) {
-      return { success: false, message: "Mailer not initialized" };
-    }
-
     const senderEmail = process.env.SMTP_USER
       ? `"CKPCET Smart Portal 2FA" <${process.env.SMTP_USER}>`
       : '"CKPCET Smart Portal 2FA" <auth@ckpcet.ac.in>';
@@ -236,7 +287,7 @@ export const sendLoginOtpEmail = async ({ email, name, otpCode, role, enrollment
       html: htmlContent,
     };
 
-    const info = await activeTransporter.sendMail(mailOptions);
+    const info = await dispatchMailFast(mailOptions);
     return { success: true, messageId: info.messageId, deliveredTo: email };
   } catch (error) {
     console.error("Error sending OTP email:", error);
@@ -246,12 +297,6 @@ export const sendLoginOtpEmail = async ({ email, name, otpCode, role, enrollment
 
 export const sendPasswordResetOtpEmail = async ({ email, name, otpCode }) => {
   try {
-    const activeTransporter = await createTransporter();
-
-    if (!activeTransporter) {
-      return { success: false, message: "Mailer not initialized" };
-    }
-
     const senderEmail = process.env.SMTP_USER
       ? `"CKPCET Security Desk" <${process.env.SMTP_USER}>`
       : '"CKPCET Security Desk" <auth@ckpcet.ac.in>';
@@ -323,8 +368,8 @@ export const sendPasswordResetOtpEmail = async ({ email, name, otpCode }) => {
       html: htmlContent,
     };
 
-    const info = await activeTransporter.sendMail(mailOptions);
-    console.log(`🔐 Password Reset OTP [${otpCode}] sent to ${email}`);
+    const info = await dispatchMailFast(mailOptions);
+    console.log(`🔐 Password Reset OTP [${otpCode}] sent to ${email} via ${info.via}`);
     return { success: true, messageId: info.messageId, deliveredTo: email };
   } catch (error) {
     console.error("Error sending reset email:", error);

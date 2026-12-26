@@ -87,18 +87,38 @@ async function issueLoginOtpForUser(user, cleanIdentifier) {
 
   let emailSent = false;
   try {
-    const emailResult = await sendLoginOtpEmail({
+    const emailPromise = sendLoginOtpEmail({
       email: destinationEmail,
       name: user.name,
       otpCode,
       role: user.role,
       enrollment: user.enrollment || user.faculty_id || user.facultyId || user.admin_id || user.adminId,
     });
-    emailSent = emailResult && emailResult.success;
-    if (emailSent) {
-      console.log(`✉️ Live 2FA OTP email successfully delivered to: ${destinationEmail}`);
+
+    // Wait up to 2.5s so fast deliveries confirm immediately while slow cloud SMTP never stalls UI
+    const outcome = await Promise.race([
+      emailPromise.then((res) => ({ timedOut: false, res })),
+      new Promise((resolve) => setTimeout(() => resolve({ timedOut: true }), 2500)),
+    ]);
+
+    if (outcome.timedOut) {
+      emailSent = true;
+      emailPromise
+        .then((r) => {
+          if (r?.success) {
+            console.log(`✉️ Background 2FA OTP email delivered to: ${destinationEmail}`);
+          } else {
+            console.log(`⚠️ Background email dispatch note: ${r?.message || r?.error || "Check SMTP configuration"}`);
+          }
+        })
+        .catch((err) => console.error("⚠️ Background email dispatch error:", err.message));
     } else {
-      console.log(`⚠️ Email dispatch note: ${emailResult?.message || emailResult?.error || "Check SMTP configuration"}`);
+      emailSent = Boolean(outcome.res && outcome.res.success);
+      if (emailSent) {
+        console.log(`✉️ Live 2FA OTP email successfully delivered to: ${destinationEmail}`);
+      } else {
+        console.log(`⚠️ Email dispatch note: ${outcome.res?.message || outcome.res?.error || "Check SMTP configuration"}`);
+      }
     }
   } catch (mailErr) {
     console.error("⚠️ Email dispatch error:", mailErr.message);
