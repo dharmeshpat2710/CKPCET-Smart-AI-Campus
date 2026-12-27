@@ -64,6 +64,8 @@ class XBaseQueryEngine {
     try {
       this.pgPool = new Pool({
         connectionString: connStr,
+        max: 15,
+        idleTimeoutMillis: 30000,
         connectionTimeoutMillis: isLocalPg ? 3000 : 10000,
         ...(isLocalPg ? {} : { ssl: { rejectUnauthorized: false } }),
       });
@@ -222,6 +224,7 @@ class XBaseQueryEngine {
 
     try {
       await mongoose.connect(mongoUri, {
+        maxPoolSize: 15,
         serverSelectionTimeoutMS: 3000,
       });
 

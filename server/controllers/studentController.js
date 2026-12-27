@@ -96,46 +96,98 @@ export const getStudentDashboard = async (req, res) => {
         : 0;
     let feeStatus = storeStudent?.fee_status || "Pending";
 
-    // 1. Relational student stats & fee status (PostgreSQL)
-    if (xBase.isPostgresConnected) {
-      try {
-        const pgRes = await xBase.sql(
-          `SELECT s.enrollment, s.name, s.email, s.department_name, s.semester, s.division, s.batch,
-                  s.cpi, s.cumulative_attendance, s.fee_status, fa.due_balance
-           FROM students s
-           LEFT JOIN fee_accounts fa ON s.enrollment = fa.enrollment
-           WHERE s.enrollment = $1 OR ($2 <> '' AND lower(s.email) = lower($2))
-           ORDER BY CASE WHEN s.enrollment = $1 THEN 0 ELSE 1 END
-           LIMIT 1;`,
-          [enrollment, email]
-        );
-        if (pgRes?.rows?.length > 0) {
-          const s = pgRes.rows[0];
-          profile = {
-            enrollment: s.enrollment || enrollment,
-            name: s.name || profile.name,
-            email: s.email || profile.email,
-            department: s.department_name || profile.department,
-            semester: parseInt(String(s.semester), 10) || profile.semester,
-            division: s.division || profile.division,
-            batch: s.batch || profile.batch,
-          };
-          if (s.cumulative_attendance !== null && s.cumulative_attendance !== undefined) {
-            const parsedAtt = Number(s.cumulative_attendance);
-            if (Number.isFinite(parsedAtt)) attendancePercentage = parsedAtt;
-          }
-          if (s.cpi !== null && s.cpi !== undefined) {
-            const parsedCpi = Number(s.cpi);
-            if (Number.isFinite(parsedCpi)) currentCpi = parsedCpi;
-          }
-          if (s.fee_status) {
-            feeStatus = s.fee_status;
-          } else if (s.due_balance !== null && s.due_balance !== undefined) {
-            feeStatus = Number(s.due_balance) <= 0 ? "Paid" : "Pending";
-          }
-        }
-      } catch (pgErr) {
-        console.warn("PostgreSQL getStudentDashboard profile error:", pgErr.message);
+    let pgStudentRes = null;
+    let pgCreditRes = null;
+    let mongoNotices = [];
+    let mongoAssignments = [];
+
+    // 1. Fetch student profile, credits, notices, and assignments in parallel
+    await Promise.all([
+      xBase.isPostgresConnected
+        ? xBase
+            .sql(
+              `SELECT s.enrollment, s.name, s.email, s.department_name, s.semester, s.division, s.batch,
+                      s.cpi, s.cumulative_attendance, s.fee_status, fa.due_balance
+               FROM students s
+               LEFT JOIN fee_accounts fa ON s.enrollment = fa.enrollment
+               WHERE s.enrollment = $1 OR ($2 <> '' AND lower(s.email) = lower($2))
+               ORDER BY CASE WHEN s.enrollment = $1 THEN 0 ELSE 1 END
+               LIMIT 1;`,
+              [enrollment, email]
+            )
+            .then((r) => {
+              pgStudentRes = r;
+            })
+            .catch((pgErr) => {
+              console.warn("PostgreSQL getStudentDashboard profile error:", pgErr.message);
+            })
+        : Promise.resolve(),
+      xBase.isPostgresConnected
+        ? xBase
+            .sql(
+              `SELECT COALESCE(SUM(total_credits), 0) AS total_credits,
+                      COALESCE(SUM(earned_credits), 0) AS earned_credits
+               FROM exam_results
+               WHERE enrollment = $1;`,
+              [enrollment]
+            )
+            .then((r) => {
+              pgCreditRes = r;
+            })
+            .catch((pgErr) => {
+              console.warn("PostgreSQL getStudentDashboard credits error:", pgErr.message);
+            })
+        : Promise.resolve(),
+      xBase.isMongoConnected
+        ? Notice.find({
+            target: { $in: ["all", "student"] },
+          })
+            .sort({ createdAt: -1, noticeId: -1 })
+            .limit(4)
+            .lean()
+            .then((docs) => {
+              mongoNotices = docs || [];
+            })
+            .catch((mongoErr) => {
+              console.warn("MongoDB getStudentDashboard notices error:", mongoErr.message);
+            })
+        : Promise.resolve(),
+      xBase.isMongoConnected
+        ? Assignment.find({})
+            .sort({ createdAt: -1 })
+            .lean()
+            .then((docs) => {
+              mongoAssignments = docs || [];
+            })
+            .catch((mongoErr) => {
+              console.warn("MongoDB getStudentDashboard assignments error:", mongoErr.message);
+            })
+        : Promise.resolve(),
+    ]);
+
+    if (pgStudentRes?.rows?.length > 0) {
+      const s = pgStudentRes.rows[0];
+      profile = {
+        enrollment: s.enrollment || enrollment,
+        name: s.name || profile.name,
+        email: s.email || profile.email,
+        department: s.department_name || profile.department,
+        semester: parseInt(String(s.semester), 10) || profile.semester,
+        division: s.division || profile.division,
+        batch: s.batch || profile.batch,
+      };
+      if (s.cumulative_attendance !== null && s.cumulative_attendance !== undefined) {
+        const parsedAtt = Number(s.cumulative_attendance);
+        if (Number.isFinite(parsedAtt)) attendancePercentage = parsedAtt;
+      }
+      if (s.cpi !== null && s.cpi !== undefined) {
+        const parsedCpi = Number(s.cpi);
+        if (Number.isFinite(parsedCpi)) currentCpi = parsedCpi;
+      }
+      if (s.fee_status) {
+        feeStatus = s.fee_status;
+      } else if (s.due_balance !== null && s.due_balance !== undefined) {
+        feeStatus = Number(s.due_balance) <= 0 ? "Paid" : "Pending";
       }
     }
 
@@ -153,18 +205,11 @@ export const getStudentDashboard = async (req, res) => {
     let creditsCompleted = Number(storeExam?.earned_credits) || 0;
 
     if (xBase.isPostgresConnected) {
-      try {
-        const creditRes = await xBase.sql(
-          `SELECT COALESCE(SUM(total_credits), 0) AS total_credits,
-                  COALESCE(SUM(earned_credits), 0) AS earned_credits
-           FROM exam_results
-           WHERE enrollment = $1;`,
-          [enrollment]
-        );
-        if (creditRes?.rows?.length > 0 && Number(creditRes.rows[0].total_credits) > 0) {
-          totalCredits = Number(creditRes.rows[0].total_credits);
-          creditsCompleted = Number(creditRes.rows[0].earned_credits) || 0;
-        } else {
+      if (pgCreditRes?.rows?.length > 0 && Number(pgCreditRes.rows[0].total_credits) > 0) {
+        totalCredits = Number(pgCreditRes.rows[0].total_credits);
+        creditsCompleted = Number(pgCreditRes.rows[0].earned_credits) || 0;
+      } else {
+        try {
           const courseCreditsRes = await xBase.sql(
             `SELECT COALESCE(SUM(credits), 0) AS sem_credits
              FROM courses
@@ -176,9 +221,9 @@ export const getStudentDashboard = async (req, res) => {
             totalCredits = semCredits;
             creditsCompleted = 0;
           }
+        } catch (pgErr) {
+          console.warn("PostgreSQL getStudentDashboard semester credits error:", pgErr.message);
         }
-      } catch (pgErr) {
-        console.warn("PostgreSQL getStudentDashboard credits error:", pgErr.message);
       }
     }
 
@@ -195,26 +240,13 @@ export const getStudentDashboard = async (req, res) => {
     }
 
     // 3. Notices for student (MongoDB -> campusStore fallback)
-    let notices = [];
-    if (xBase.isMongoConnected) {
-      try {
-        const mongoNotices = await Notice.find({
-          target: { $in: ["all", "student"] },
-        })
-          .sort({ createdAt: -1, noticeId: -1 })
-          .limit(4)
-          .lean();
-        notices = mongoNotices.map((n) => ({
-          id: n.noticeId || String(n._id),
-          title: n.title,
-          date: n.date,
-          category: n.category || "Notice",
-          isUrgent: Boolean(n.isUrgent || n.priority === "High"),
-        }));
-      } catch (mongoErr) {
-        console.warn("MongoDB getStudentDashboard notices error:", mongoErr.message);
-      }
-    }
+    let notices = mongoNotices.map((n) => ({
+      id: n.noticeId || String(n._id),
+      title: n.title,
+      date: n.date,
+      category: n.category || "Notice",
+      isUrgent: Boolean(n.isUrgent || n.priority === "High"),
+    }));
     if (notices.length === 0) {
       notices = (campusStore.getNotices() || [])
         .filter((n) => !n.target || n.target === "all" || n.target === "student")
@@ -229,14 +261,7 @@ export const getStudentDashboard = async (req, res) => {
     }
 
     // 4. Assignments per logged-in student (MongoDB -> campusStore fallback)
-    let rawAssignments = [];
-    if (xBase.isMongoConnected) {
-      try {
-        rawAssignments = await Assignment.find({}).sort({ createdAt: -1 }).lean();
-      } catch (mongoErr) {
-        console.warn("MongoDB getStudentDashboard assignments error:", mongoErr.message);
-      }
-    }
+    let rawAssignments = mongoAssignments;
     if (!rawAssignments || rawAssignments.length === 0) {
       rawAssignments = campusStore.getAssignments() || [];
     }
@@ -794,28 +819,69 @@ export async function buildStudentCoursesList(profile) {
 
   let rawCourses = [];
   let facultyMap = new Map();
+  let pgAttRows = [];
+  let rawAssignments = [];
 
-  if (xBase.isPostgresConnected) {
-    try {
-      const pgCourses = await xBase.sql(
-        `SELECT * FROM courses
-         WHERE lower(department_name) = lower($1) AND semester = $2
-         ORDER BY id ASC;`,
-        [department, semesterNum]
-      );
-      if (pgCourses?.rows?.length > 0) {
-        rawCourses = pgCourses.rows;
-      }
-
-      const pgFaculty = await xBase.sql(`SELECT * FROM faculty;`);
-      for (const f of pgFaculty?.rows || []) {
-        if (f.faculty_id) facultyMap.set(String(f.faculty_id).toLowerCase(), f);
-        if (f.name) facultyMap.set(String(f.name).toLowerCase(), f);
-      }
-    } catch (pgErr) {
-      console.warn("PostgreSQL buildStudentCoursesList error:", pgErr.message);
-    }
-  }
+  await Promise.all([
+    xBase.isPostgresConnected
+      ? xBase
+          .sql(
+            `SELECT * FROM courses
+             WHERE lower(department_name) = lower($1) AND semester = $2
+             ORDER BY id ASC;`,
+            [department, semesterNum]
+          )
+          .then((pgCourses) => {
+            if (pgCourses?.rows?.length > 0) {
+              rawCourses = pgCourses.rows;
+            }
+          })
+          .catch((pgErr) => {
+            console.warn("PostgreSQL buildStudentCoursesList courses error:", pgErr.message);
+          })
+      : Promise.resolve(),
+    xBase.isPostgresConnected
+      ? xBase
+          .sql(`SELECT * FROM faculty;`)
+          .then((pgFaculty) => {
+            for (const f of pgFaculty?.rows || []) {
+              if (f.faculty_id) facultyMap.set(String(f.faculty_id).toLowerCase(), f);
+              if (f.name) facultyMap.set(String(f.name).toLowerCase(), f);
+            }
+          })
+          .catch((pgErr) => {
+            console.warn("PostgreSQL buildStudentCoursesList faculty error:", pgErr.message);
+          })
+      : Promise.resolve(),
+    xBase.isPostgresConnected
+      ? xBase
+          .sql(
+            `SELECT course_code, course_name,
+                    COUNT(*)::int AS total,
+                    SUM(CASE WHEN lower(status) = 'present' THEN 1 ELSE 0 END)::int AS attended
+             FROM attendance_records
+             WHERE student_enrollment = $1
+             GROUP BY course_code, course_name;`,
+            [enrollment]
+          )
+          .then((pgAtt) => {
+            pgAttRows = pgAtt?.rows || [];
+          })
+          .catch((pgErr) => {
+            console.warn("PostgreSQL attendance aggregate error:", pgErr.message);
+          })
+      : Promise.resolve(),
+    xBase.isMongoConnected
+      ? Assignment.find({})
+          .lean()
+          .then((docs) => {
+            rawAssignments = docs || [];
+          })
+          .catch(() => {
+            rawAssignments = [];
+          })
+      : Promise.resolve(),
+  ]);
 
   if (rawCourses.length === 0) {
     rawCourses = (campusStore.courses || []).filter(
@@ -839,41 +905,17 @@ export async function buildStudentCoursesList(profile) {
   const seededAtt = getOrSeedSubjectAttendance(enrollment, rawCourses);
   const attMap = new Map(seededAtt.map((a) => [String(a.code), { ...a }]));
 
-  if (xBase.isPostgresConnected) {
-    try {
-      const pgAtt = await xBase.sql(
-        `SELECT course_code, course_name,
-                COUNT(*)::int AS total,
-                SUM(CASE WHEN lower(status) = 'present' THEN 1 ELSE 0 END)::int AS attended
-         FROM attendance_records
-         WHERE student_enrollment = $1
-         GROUP BY course_code, course_name;`,
-        [enrollment]
-      );
-      for (const r of pgAtt?.rows || []) {
-        if (Number(r.total) >= 3) {
-          attMap.set(String(r.course_code), {
-            code: String(r.course_code),
-            name: r.course_name,
-            attended: Number(r.attended),
-            total: Number(r.total),
-          });
-        }
-      }
-    } catch (pgErr) {
-      console.warn("PostgreSQL attendance aggregate error:", pgErr.message);
+  for (const r of pgAttRows) {
+    if (Number(r.total) >= 3) {
+      attMap.set(String(r.course_code), {
+        code: String(r.course_code),
+        name: r.course_name,
+        attended: Number(r.attended),
+        total: Number(r.total),
+      });
     }
   }
 
-  // Count assignments per course for this student
-  let rawAssignments = [];
-  if (xBase.isMongoConnected) {
-    try {
-      rawAssignments = await Assignment.find({}).lean();
-    } catch {
-      rawAssignments = [];
-    }
-  }
   if (!rawAssignments || rawAssignments.length === 0) {
     rawAssignments = campusStore.getAssignments() || [];
   }
@@ -1401,23 +1443,24 @@ export const getStudentResults = async (req, res) => {
       });
     }
 
-    const profile = await buildAuthenticatedStudentProfile(user);
-    let pgExamRows = [];
-
-    if (xBase.isPostgresConnected) {
-      try {
-        const pgRes = await xBase.sql(
-          `SELECT semester, spi, cpi, total_credits, earned_credits, status, exam_session
-           FROM exam_results
-           WHERE enrollment = $1
-           ORDER BY semester DESC;`,
-          [profile.enrollment]
-        );
-        pgExamRows = pgRes?.rows || [];
-      } catch (pgErr) {
-        console.warn("PostgreSQL getStudentResults error:", pgErr.message);
-      }
-    }
+    const [profile, pgExamRows] = await Promise.all([
+      buildAuthenticatedStudentProfile(user),
+      xBase.isPostgresConnected
+        ? xBase
+            .sql(
+              `SELECT semester, spi, cpi, total_credits, earned_credits, status, exam_session
+               FROM exam_results
+               WHERE enrollment = $1
+               ORDER BY semester DESC;`,
+              [String(user.enrollment)]
+            )
+            .then((pgRes) => pgRes?.rows || [])
+            .catch((pgErr) => {
+              console.warn("PostgreSQL getStudentResults error:", pgErr.message);
+              return [];
+            })
+        : Promise.resolve([]),
+    ]);
 
     const terms = getOrSeedStudentResults({
       enrollment: profile.enrollment,
@@ -1492,8 +1535,41 @@ export const getStudentFees = async (req, res) => {
       });
     }
 
-    const profile = await buildAuthenticatedStudentProfile(user);
-    const enrollment = String(profile.enrollment);
+    const enrollment = String(user.enrollment);
+    const [profile, accRes, txnRes] = await Promise.all([
+      buildAuthenticatedStudentProfile(user),
+      xBase.isPostgresConnected
+        ? xBase
+            .sql(
+              `SELECT s.fee_status,
+                      COALESCE(fa.term_fee, 46200) AS term_fee,
+                      COALESCE(fa.due_balance, CASE WHEN s.fee_status = 'Paid' THEN 0 ELSE 46200 END) AS due_balance
+               FROM students s
+               LEFT JOIN fee_accounts fa ON s.enrollment = fa.enrollment
+               WHERE s.enrollment = $1
+               LIMIT 1;`,
+              [enrollment]
+            )
+            .catch((pgErr) => {
+              console.warn("PostgreSQL getStudentFees account error:", pgErr.message);
+              return null;
+            })
+        : Promise.resolve(null),
+      xBase.isPostgresConnected
+        ? xBase
+            .sql(
+              `SELECT * FROM fee_transactions
+               WHERE enrollment = $1
+               ORDER BY date DESC, id DESC;`,
+              [enrollment]
+            )
+            .catch((pgErr) => {
+              console.warn("PostgreSQL getStudentFees txns error:", pgErr.message);
+              return null;
+            })
+        : Promise.resolve(null),
+    ]);
+
     const semesterNum =
       parseInt(String(profile.semester).replace(/\D/g, ""), 10) || 5;
     const semesterLabel = `Semester ${semesterNum}`;
@@ -1504,35 +1580,18 @@ export const getStudentFees = async (req, res) => {
     let feeHistory = [];
 
     if (xBase.isPostgresConnected) {
-      try {
-        const accRes = await xBase.sql(
-          `SELECT s.fee_status,
-                  COALESCE(fa.term_fee, 46200) AS term_fee,
-                  COALESCE(fa.due_balance, CASE WHEN s.fee_status = 'Paid' THEN 0 ELSE 46200 END) AS due_balance
-           FROM students s
-           LEFT JOIN fee_accounts fa ON s.enrollment = fa.enrollment
-           WHERE s.enrollment = $1
-           LIMIT 1;`,
-          [enrollment]
-        );
-        if (accRes?.rows?.length > 0) {
-          const row = accRes.rows[0];
-          termFee = Number(row.term_fee) || 46200;
-          dueBalance = Number(row.due_balance);
-          if (!Number.isFinite(dueBalance)) {
-            dueBalance = row.fee_status === "Paid" ? 0 : termFee;
-          }
-          studentFeeStatus =
-            row.fee_status || (dueBalance <= 0 ? "Paid" : "Pending");
+      if (accRes?.rows?.length > 0) {
+        const row = accRes.rows[0];
+        termFee = Number(row.term_fee) || 46200;
+        dueBalance = Number(row.due_balance);
+        if (!Number.isFinite(dueBalance)) {
+          dueBalance = row.fee_status === "Paid" ? 0 : termFee;
         }
+        studentFeeStatus =
+          row.fee_status || (dueBalance <= 0 ? "Paid" : "Pending");
+      }
 
-        const txnRes = await xBase.sql(
-          `SELECT * FROM fee_transactions
-           WHERE enrollment = $1
-           ORDER BY date DESC, id DESC;`,
-          [enrollment]
-        );
-        for (const [idx, t] of (txnRes?.rows || []).entries()) {
+      for (const [idx, t] of (txnRes?.rows || []).entries()) {
           const rawNum = parseFloat(String(t.amount || "").replace(/[^0-9.]/g, ""));
           const amountNumber = Number.isFinite(rawNum) ? rawNum : 0;
           const isPaid = ["paid", "success"].includes(
@@ -1562,9 +1621,6 @@ export const getStudentFees = async (req, res) => {
             canDownloadReceipt: isPaid,
           });
         }
-      } catch (dbErr) {
-        console.warn("PostgreSQL getStudentFees error:", dbErr.message);
-      }
     }
 
     const todayIso = getTodayIsoDate();
@@ -1923,21 +1979,23 @@ export const getStudentNotices = async (req, res) => {
       });
     }
 
-    const profile = await buildAuthenticatedStudentProfile(user);
+    const [profile, mongoNotices] = await Promise.all([
+      buildAuthenticatedStudentProfile(user),
+      xBase.isMongoConnected
+        ? Notice.find({})
+            .lean()
+            .sort({ createdAt: -1, noticeId: -1 })
+            .catch((mErr) => {
+              console.warn("MongoDB getStudentNotices error:", mErr.message);
+              return [];
+            })
+        : Promise.resolve([]),
+    ]);
     const semesterNum =
       parseInt(String(profile.semester || "").replace(/\D/g, ""), 10) || 5;
     const viewer = { role: "student", semesterNum };
 
-    let rawNotices = [];
-    if (xBase.isMongoConnected) {
-      try {
-        rawNotices = await Notice.find({})
-          .lean()
-          .sort({ createdAt: -1, noticeId: -1 });
-      } catch (mErr) {
-        console.warn("MongoDB getStudentNotices error:", mErr.message);
-      }
-    }
+    let rawNotices = mongoNotices || [];
 
     if (!rawNotices || rawNotices.length === 0) {
       rawNotices = campusStore.getNotices() || [];

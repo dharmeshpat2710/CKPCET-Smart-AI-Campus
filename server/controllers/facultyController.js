@@ -279,9 +279,14 @@ async function getAssignedCoursesForFaculty(profile) {
     );
   }
 
+  const rosters = await Promise.all(
+    rawCourses.map((c) => getEnrolledStudentsForCourse(c))
+  );
+
   const enriched = [];
-  for (const c of rawCourses) {
-    const enrolledStudents = await getEnrolledStudentsForCourse(c);
+  for (let idx = 0; idx < rawCourses.length; idx += 1) {
+    const c = rawCourses[idx];
+    const enrolledStudents = rosters[idx] || [];
     const studentsCount = enrolledStudents.length;
     const avgAttendance =
       studentsCount > 0
@@ -308,7 +313,7 @@ async function getAssignedCoursesForFaculty(profile) {
       ? rawSchedule.split("(")[0].trim()
       : rawSchedule;
 
-    enriched.push({
+    const courseObj = {
       id: c.id || c.code,
       code: c.code,
       shortCode: c.short_name || c.shortCode || String(c.code || "").slice(-3),
@@ -328,7 +333,13 @@ async function getAssignedCoursesForFaculty(profile) {
       lecturesTaken,
       totalLectures,
       avgAttendance,
+    };
+    Object.defineProperty(courseObj, "_enrolledRoster", {
+      value: enrolledStudents,
+      enumerable: false,
+      configurable: true,
     });
+    enriched.push(courseObj);
   }
 
   return enriched;
@@ -374,12 +385,23 @@ function computeTeachingMetrics(courses, uniqueStudentCount) {
 export const getFacultyDashboard = async (req, res) => {
   try {
     const profile = await buildAuthenticatedFacultyProfile(req.user);
-    const assignedCourses = await getAssignedCoursesForFaculty(profile);
 
-    // Unique enrolled students across assigned courses
+    const [assignedCourses, mongoAssignments] = await Promise.all([
+      getAssignedCoursesForFaculty(profile),
+      xBase.isMongoConnected
+        ? Assignment.find()
+            .lean()
+            .sort({ createdAt: -1 })
+            .catch(() => [])
+        : Promise.resolve(campusStore.getAssignments() || []),
+    ]);
+
+    // Unique enrolled students across assigned courses (reuse prefetched rosters)
     const studentMap = new Map();
     for (const c of assignedCourses) {
-      const roster = await getEnrolledStudentsForCourse(c);
+      const roster = Array.isArray(c._enrolledRoster)
+        ? c._enrolledRoster
+        : await getEnrolledStudentsForCourse(c);
       for (const s of roster) {
         studentMap.set(String(s.enrollment), s);
       }
@@ -415,16 +437,9 @@ export const getFacultyDashboard = async (req, res) => {
     }
 
     // Pending assignment submissions across faculty's assigned courses
-    let assignments = [];
-    if (xBase.isMongoConnected) {
-      try {
-        assignments = await Assignment.find().lean().sort({ createdAt: -1 });
-      } catch {
-        assignments = [];
-      }
-    } else {
-      assignments = campusStore.getAssignments() || [];
-    }
+    const assignments = Array.isArray(mongoAssignments)
+      ? mongoAssignments
+      : campusStore.getAssignments() || [];
 
     const assignedCourseNames = new Set(
       assignedCourses.map((c) => String(c.name || "").trim().toLowerCase())
@@ -524,7 +539,9 @@ export const getFacultyProfile = async (req, res) => {
 
     const studentSet = new Set();
     for (const c of assignedCourses) {
-      const roster = await getEnrolledStudentsForCourse(c);
+      const roster = Array.isArray(c._enrolledRoster)
+        ? c._enrolledRoster
+        : await getEnrolledStudentsForCourse(c);
       for (const s of roster) {
         studentSet.add(String(s.enrollment));
       }
@@ -651,7 +668,9 @@ export const updateFacultyProfile = async (req, res) => {
     const assignedCourses = await getAssignedCoursesForFaculty(updatedProfile);
     const studentSet = new Set();
     for (const c of assignedCourses) {
-      const roster = await getEnrolledStudentsForCourse(c);
+      const roster = Array.isArray(c._enrolledRoster)
+        ? c._enrolledRoster
+        : await getEnrolledStudentsForCourse(c);
       for (const s of roster) {
         studentSet.add(String(s.enrollment));
       }
@@ -2343,21 +2362,40 @@ export async function buildAnonymizedFacultyAiContext(user) {
   const studentPlaceholderMap = new Map();
   let nextStudentTokenNumber = 1;
 
-  const courseSummaries = [];
+  const perCourseData = await Promise.all(
+    assignedCourses.map(async (course) => {
+      const enrolled = Array.isArray(course._enrolledRoster)
+        ? course._enrolledRoster
+        : await getEnrolledStudentsForCourse(course);
+      const attByEnrollment = new Map();
 
-  for (const course of assignedCourses) {
-    const enrolled = await getEnrolledStudentsForCourse(course);
-    const attByEnrollment = new Map();
-
-    if (xBase.isPostgresConnected) {
-      try {
-        const attRes = await xBase.sql(
-          `SELECT student_enrollment, status
-           FROM attendance_records
-           WHERE lower(course_code) = lower($1);`,
-          [course.code]
-        );
-        for (const row of attRes?.rows || []) {
+      if (xBase.isPostgresConnected) {
+        try {
+          const attRes = await xBase.sql(
+            `SELECT student_enrollment, status
+             FROM attendance_records
+             WHERE lower(course_code) = lower($1);`,
+            [course.code]
+          );
+          for (const row of attRes?.rows || []) {
+            const enr = String(row.student_enrollment || "").trim();
+            if (!attByEnrollment.has(enr)) {
+              attByEnrollment.set(enr, { held: 0, attended: 0 });
+            }
+            const stat = attByEnrollment.get(enr);
+            stat.held += 1;
+            if (String(row.status || "").toLowerCase() === "present") {
+              stat.attended += 1;
+            }
+          }
+        } catch (err) {
+          console.warn("Faculty AI attendance PG lookup warning:", err.message);
+        }
+      } else {
+        const storeRows = campusStore.getAttendanceRecords({
+          course_code: course.code,
+        });
+        for (const row of storeRows) {
           const enr = String(row.student_enrollment || "").trim();
           if (!attByEnrollment.has(enr)) {
             attByEnrollment.set(enr, { held: 0, attended: 0 });
@@ -2368,26 +2406,15 @@ export async function buildAnonymizedFacultyAiContext(user) {
             stat.attended += 1;
           }
         }
-      } catch (err) {
-        console.warn("Faculty AI attendance PG lookup warning:", err.message);
       }
-    } else {
-      const storeRows = campusStore.getAttendanceRecords({
-        course_code: course.code,
-      });
-      for (const row of storeRows) {
-        const enr = String(row.student_enrollment || "").trim();
-        if (!attByEnrollment.has(enr)) {
-          attByEnrollment.set(enr, { held: 0, attended: 0 });
-        }
-        const stat = attByEnrollment.get(enr);
-        stat.held += 1;
-        if (String(row.status || "").toLowerCase() === "present") {
-          stat.attended += 1;
-        }
-      }
-    }
 
+      return { course, enrolled, attByEnrollment };
+    })
+  );
+
+  const courseSummaries = [];
+
+  for (const { course, enrolled, attByEnrollment } of perCourseData) {
     const lowAttendanceRecords = [];
     let recordedStudentsCount = 0;
 

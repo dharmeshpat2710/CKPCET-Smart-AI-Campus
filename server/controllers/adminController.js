@@ -2388,16 +2388,18 @@ const deriveResultStatus = ({ cpi, hasFailure, hasData, isCancelled }) => {
   return "ATKT";
 };
 
-const recomputeStudentResultFromSubjectMarks = async (enrollment, semesterNum, courseCreditsMap) => {
-  const marksRes = await xBase.sql(
-    `SELECT course_code, course_name, semester, component, marks, max_marks, grade, gp, remarks, updated_at
-     FROM faculty_evaluation_marks
-     WHERE enrollment = $1
-     ORDER BY semester ASC, course_code ASC, id ASC;`,
-    [enrollment]
-  );
-
-  const allMarks = marksRes?.rows || [];
+const recomputeStudentResultFromSubjectMarks = async (enrollment, semesterNum, courseCreditsMap, prefetchedMarks = null) => {
+  let allMarks = prefetchedMarks;
+  if (!Array.isArray(allMarks)) {
+    const marksRes = await xBase.sql(
+      `SELECT course_code, course_name, semester, component, marks, max_marks, grade, gp, remarks, updated_at
+       FROM faculty_evaluation_marks
+       WHERE enrollment = $1
+       ORDER BY semester ASC, course_code ASC, id ASC;`,
+      [enrollment]
+    );
+    allMarks = marksRes?.rows || [];
+  }
   if (allMarks.length === 0) {
     return { hasSubjectMarks: false };
   }
@@ -2556,7 +2558,12 @@ export const getAllResults = async (req, res) => {
       const studentMarks = marksByEnr.get(enr) || [];
 
       if (studentMarks.length > 0) {
-        const computed = await recomputeStudentResultFromSubjectMarks(enr, semNum, courseCreditsMap);
+        const computed = await recomputeStudentResultFromSubjectMarks(
+          enr,
+          semNum,
+          courseCreditsMap,
+          studentMarks
+        );
         if (computed.hasSubjectMarks) {
           const isCancelled = er?.status === "Cancelled";
           results.push({

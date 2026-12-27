@@ -1,74 +1,98 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { Routes, Route } from "react-router-dom";
 import { API_BASE_URL } from "./services/api";
 
-// Layouts
+// Eager Core Layouts & Entry Views (fast first paint)
 import MainLayout from "./layouts/MainLayout";
 import StudentLayout from "./layouts/StudentLayout";
 import FacultyLayout from "./layouts/FacultyLayout";
 import AdminLayout from "./layouts/AdminLayout";
-
-// Public Pages
 import Home from "./pages/Home/Home";
 import Login from "./pages/auth/Login";
-import About from "./pages/About/About";
-import Departments from "./pages/Departments/Departments";
-import DepartmentDetails from "./pages/Departments/DepartmentDetails";
-import Admissions from "./pages/Admissions/Admissions";
-import Placements from "./pages/Placements/Placements";
-import Contact from "./pages/Contact/Contact";
-import ForgotPassword from "./components/auth/ForgotPassword";
 import ProtectedRoute from "./components/ProtectedRoute";
 
-// Student Pages
-import Dashboard from "./pages/student/Dashboard";
-import Profile from "./pages/student/Profile";
-import Attendance from "./pages/student/Attendance";
-import Courses from "./pages/student/Courses";
-import CourseDetails from "./pages/student/CourseDetails";
-import Assignments from "./pages/student/Assignments";
-import AssignmentDetails from "./pages/student/AssignmentDetails";
-import Results from "./pages/student/Results";
-import Timetable from "./pages/student/Timetable";
-import Fees from "./pages/student/Fees";
-import Library from "./pages/student/Library";
-import Notices from "./pages/student/Notices";
-import AIAssistant from "./pages/student/AIAssistant";
-import Settings from "./pages/student/Settings";
+// Lazy-Loaded Public Pages
+const About = lazy(() => import("./pages/About/About"));
+const Departments = lazy(() => import("./pages/Departments/Departments"));
+const DepartmentDetails = lazy(() => import("./pages/Departments/DepartmentDetails"));
+const Admissions = lazy(() => import("./pages/Admissions/Admissions"));
+const Placements = lazy(() => import("./pages/Placements/Placements"));
+const Contact = lazy(() => import("./pages/Contact/Contact"));
+const ForgotPassword = lazy(() => import("./components/auth/ForgotPassword"));
+const NoticeDetails = lazy(() => import("./pages/Notice/NoticeDetails"));
+const NewsDetails = lazy(() => import("./pages/News/NewsDetails"));
+const UpdatesListPage = lazy(() => import("./pages/News/UpdatesListPage"));
+const Gallery = lazy(() => import("./pages/Gallery/Gallery"));
 
-// Faculty Pages
-import FacultyDashboard from "./pages/faculty/FacultyDashboard";
-import FacultyProfile from "./pages/faculty/FacultyProfile";
-import FacultyCourses from "./pages/faculty/FacultyCourses";
-import FacultyAttendance from "./pages/faculty/FacultyAttendance";
-import FacultyMarks from "./pages/faculty/FacultyMarks";
-import FacultyAssignments from "./pages/faculty/FacultyAssignments";
-import FacultyMaterials from "./pages/faculty/FacultyMaterials";
-import FacultyTimetable from "./pages/faculty/FacultyTimetable";
-import FacultyNotices from "./pages/faculty/FacultyNotices";
-import FacultyAI from "./pages/faculty/FacultyAI";
-import FacultySettings from "./pages/faculty/FacultySettings";
+// Lazy-Loaded Student Pages
+const Dashboard = lazy(() => import("./pages/student/Dashboard"));
+const Profile = lazy(() => import("./pages/student/Profile"));
+const Attendance = lazy(() => import("./pages/student/Attendance"));
+const Courses = lazy(() => import("./pages/student/Courses"));
+const CourseDetails = lazy(() => import("./pages/student/CourseDetails"));
+const Assignments = lazy(() => import("./pages/student/Assignments"));
+const AssignmentDetails = lazy(() => import("./pages/student/AssignmentDetails"));
+const Results = lazy(() => import("./pages/student/Results"));
+const Timetable = lazy(() => import("./pages/student/Timetable"));
+const Fees = lazy(() => import("./pages/student/Fees"));
+const Library = lazy(() => import("./pages/student/Library"));
+const Notices = lazy(() => import("./pages/student/Notices"));
+const AIAssistant = lazy(() => import("./pages/student/AIAssistant"));
+const Settings = lazy(() => import("./pages/student/Settings"));
 
-// Admin Pages
-import AdminDashboard from "./pages/admin/Dashboard";
-import AdminInquiries from "./pages/admin/AdminInquiries";
-import Students from "./pages/admin/Students";
-import Faculty from "./pages/admin/Faculty";
-import AdminDepartments from "./pages/admin/AdminDepartments";
-import AdminCourses from "./pages/admin/AdminCourses";
-import AdminAttendance from "./pages/admin/AdminAttendance";
-import AdminResults from "./pages/admin/AdminResults";
-import AdminFees from "./pages/admin/AdminFees";
-import AdminLibrary from "./pages/admin/AdminLibrary";
-import AdminNotices from "./pages/admin/AdminNotices";
-import AdminPlacements from "./pages/admin/AdminPlacements";
-import AIAnalytics from "./pages/admin/AIAnalytics";
-import AdminSettings from "./pages/admin/AdminSettings";
+// Lazy-Loaded Faculty Pages
+const FacultyDashboard = lazy(() => import("./pages/faculty/FacultyDashboard"));
+const FacultyProfile = lazy(() => import("./pages/faculty/FacultyProfile"));
+const FacultyCourses = lazy(() => import("./pages/faculty/FacultyCourses"));
+const FacultyAttendance = lazy(() => import("./pages/faculty/FacultyAttendance"));
+const FacultyMarks = lazy(() => import("./pages/faculty/FacultyMarks"));
+const FacultyAssignments = lazy(() => import("./pages/faculty/FacultyAssignments"));
+const FacultyMaterials = lazy(() => import("./pages/faculty/FacultyMaterials"));
+const FacultyTimetable = lazy(() => import("./pages/faculty/FacultyTimetable"));
+const FacultyNotices = lazy(() => import("./pages/faculty/FacultyNotices"));
+const FacultyAI = lazy(() => import("./pages/faculty/FacultyAI"));
+const FacultySettings = lazy(() => import("./pages/faculty/FacultySettings"));
 
-import NoticeDetails from "./pages/Notice/NoticeDetails";
-import NewsDetails from "./pages/News/NewsDetails";
-import UpdatesListPage from "./pages/News/UpdatesListPage";
-import Gallery from "./pages/Gallery/Gallery";
+// Lazy-Loaded Admin Pages
+const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const AdminInquiries = lazy(() => import("./pages/admin/AdminInquiries"));
+const Students = lazy(() => import("./pages/admin/Students"));
+const Faculty = lazy(() => import("./pages/admin/Faculty"));
+const AdminDepartments = lazy(() => import("./pages/admin/AdminDepartments"));
+const AdminCourses = lazy(() => import("./pages/admin/AdminCourses"));
+const AdminAttendance = lazy(() => import("./pages/admin/AdminAttendance"));
+const AdminResults = lazy(() => import("./pages/admin/AdminResults"));
+const AdminFees = lazy(() => import("./pages/admin/AdminFees"));
+const AdminLibrary = lazy(() => import("./pages/admin/AdminLibrary"));
+const AdminNotices = lazy(() => import("./pages/admin/AdminNotices"));
+const AdminPlacements = lazy(() => import("./pages/admin/AdminPlacements"));
+const AIAnalytics = lazy(() => import("./pages/admin/AIAnalytics"));
+const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
+
+function PageFallback() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        minHeight: "48vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: "10px",
+        color: "#1e40af",
+        fontWeight: 500,
+        fontSize: "0.95rem",
+      }}
+    >
+      <span
+        className="spinner-border spinner-border-sm text-primary"
+        aria-hidden="true"
+      />
+      <span>Loading section...</span>
+    </div>
+  );
+}
 
 function App() {
   // Pre-warm backend immediately on initial site visit to reduce Render cold-start wait
@@ -77,7 +101,8 @@ function App() {
   }, []);
 
   return (
-    <Routes>
+    <Suspense fallback={<PageFallback />}>
+      <Routes>
       {/* ================= PUBLIC WEBSITE ================= */}
       <Route element={<MainLayout />}>
         <Route path="/" element={<Home />} />
@@ -173,6 +198,7 @@ function App() {
       {/* ================= 404 ================= */}
       <Route path="*" element={<h1>404 - Page Not Found</h1>} />
     </Routes>
+    </Suspense>
   );
 }
 
