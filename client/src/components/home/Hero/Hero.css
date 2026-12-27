@@ -1,5 +1,6 @@
 .hero {
   min-height: 88vh;
+  min-block-size: min(88dvh, 840px);
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
@@ -8,11 +9,12 @@
   align-items: center;
   text-align: center;
   position: relative;
-  padding: 60px 20px 70px;
+  padding: 60px 20px 90px;
 }
 
 .hero-content {
-  max-width: 960px;
+  inline-size: min(100%, 960px);
+  min-inline-size: 0;
   animation: heroFadeUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
   display: flex;
   flex-direction: column;
@@ -34,7 +36,11 @@
 .hero-badge-pill {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
   gap: 8px;
+  max-inline-size: 100%;
+  text-align: center;
   padding: 7px 18px;
   background: rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(12px);
@@ -186,7 +192,12 @@
 @media (max-width: 768px) {
   .hero {
     min-height: auto;
-    padding: 50px 16px 60px;
+    min-block-size: auto;
+    padding: 44px 16px 48px;
+  }
+  .hero-badge-pill {
+    font-size: 12px;
+    padding: 6px 14px;
   }
   .hero-buttons {
     flex-direction: column;
@@ -199,5 +210,9 @@
   .hero-highlights-strip {
     flex-direction: column;
     gap: 10px;
+  }
+  .highlight-item {
+    width: 100%;
+    min-inline-size: 0;
   }
 }
